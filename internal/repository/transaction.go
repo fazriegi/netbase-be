@@ -172,6 +172,9 @@ func (r *transactionRepository) List(ctx context.Context, req *domain.ListTransa
 		"ref_date":      refDate,
 		"start_date":    req.StartDateStr,
 		"end_date":      req.EndDateStr,
+		"page":          req.Page,
+		"limit":         req.Limit,
+		"sort":          req.Sort,
 	}
 	go func() {
 		defer wg.Done()
@@ -196,9 +199,6 @@ func (r *transactionRepository) List(ctx context.Context, req *domain.ListTransa
 	go func() {
 		defer wg.Done()
 
-		arg["page"] = req.Page
-		arg["limit"] = req.Limit
-		arg["sort"] = req.Sort
 		res, err := pkg.SelectWithPagination(ctx, db, query, arg)
 
 		if err != nil {
