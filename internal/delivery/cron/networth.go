@@ -9,9 +9,7 @@ import (
 	"github.com/go-co-op/gocron"
 )
 
-func NetworthCalculate(networthUC usecase.NetworthUsecase, appLogger *log.Logger) {
-	s := gocron.NewScheduler(time.Local)
-
+func NetworthCalculate(s *gocron.Scheduler, networthUC usecase.NetworthUsecase, appLogger *log.Logger) {
 	_, err := s.Every(1).Day().At("23:59").Do(func() {
 		safeExecute(appLogger, "NetworthCalculate", func() {
 			appLogger.Println("Starting scheduled net worth calculation...")
@@ -32,8 +30,6 @@ func NetworthCalculate(networthUC usecase.NetworthUsecase, appLogger *log.Logger
 	if err != nil {
 		appLogger.Fatalf("Failed to schedule job: %v", err)
 	}
-
-	s.StartAsync()
 
 	appLogger.Println("Net worth scheduler is active.")
 }

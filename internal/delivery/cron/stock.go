@@ -9,9 +9,7 @@ import (
 	"github.com/go-co-op/gocron"
 )
 
-func UpdateStockPrice(assetUC usecase.AssetUsecase, appLogger *log.Logger) {
-	s := gocron.NewScheduler(time.Local)
-
+func UpdateStockPrice(s *gocron.Scheduler, assetUC usecase.AssetUsecase, appLogger *log.Logger) {
 	_, err := s.Every(1).Day().At("17:00").Do(func() {
 		safeExecute(appLogger, "UpdateStockPrice", func() {
 			today := time.Now().Weekday()
@@ -38,8 +36,6 @@ func UpdateStockPrice(assetUC usecase.AssetUsecase, appLogger *log.Logger) {
 	if err != nil {
 		appLogger.Fatalf("Failed to schedule job: %v", err)
 	}
-
-	s.StartAsync()
 
 	appLogger.Println("Stock price update scheduler is active.")
 }
