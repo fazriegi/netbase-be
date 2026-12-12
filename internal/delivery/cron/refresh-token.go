@@ -9,9 +9,7 @@ import (
 	"github.com/go-co-op/gocron"
 )
 
-func RefreshTokenCleanup(userUC usecase.UserUsecase, appLogger *log.Logger) {
-	s := gocron.NewScheduler(time.Local)
-
+func RefreshTokenCleanup(s *gocron.Scheduler, userUC usecase.UserUsecase, appLogger *log.Logger) {
 	_, err := s.Every(1).Day().At("03:00").Do(func() {
 		safeExecute(appLogger, "RefreshTokenCleanup", func() {
 			appLogger.Println("Starting expired refresh token cleanup...")
@@ -33,6 +31,5 @@ func RefreshTokenCleanup(userUC usecase.UserUsecase, appLogger *log.Logger) {
 		appLogger.Fatalf("Failed to schedule cleanup job: %v", err)
 	}
 
-	s.StartAsync()
 	appLogger.Println("Token cleanup scheduler is active.")
 }
