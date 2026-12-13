@@ -25,7 +25,7 @@ func New(db *sqlx.DB, logger *log.Logger) http.Handler {
 	// ASSET
 	yahooProvider := yahoo.NewYahooProvider(os.Getenv("RAPID_API_KEY"))
 	assetRepo := repository.NewAssetRepository(db)
-	assetUC := usecase.NewAssetUsecase(logger, assetRepo, yahooProvider)
+	assetUC := usecase.NewAssetUsecase(logger, assetRepo, yahooProvider, txManager)
 
 	// LIABILITY
 	liabilityRepo := repository.NewLiabilityRepository(db)

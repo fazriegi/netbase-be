@@ -200,11 +200,31 @@ func (r *assetRepository) GetTickers(ctx context.Context) (*[]string, error) {
 	return &tickers, err
 }
 
+func (r *assetRepository) LockActiveStocks(ctx context.Context, ticker string) error {
+	db := getQueryer(ctx, r.db)
+
+	query := `
+		SELECT 1
+		FROM assets
+		JOIN asset_categories ac ON assets.category_id = ac.id AND assets.user_id = ac.user_id
+		WHERE assets.is_active = true
+			AND ac.base_type = 'investment'
+			AND ac.name = 'Stock'
+			AND assets.details->>'ticker_symbol' = $1
+		ORDER BY assets.id
+		FOR UPDATE OF assets;
+	`
+
+	_, err := db.ExecContext(ctx, query, ticker)
+
+	return err
+}
+
 func (r *assetRepository) UpdateStockPrice(ctx context.Context, ticker string, price decimal.Decimal) error {
 	db := getQueryer(ctx, r.db)
 	query := `
 		UPDATE assets 
-		SET current_value = (assets.details->>'quantity')::decimal * $1, updated_at = now() 
+		SET current_value = COALESCE(NULLIF(assets.details->>'quantity', ''), '0')::decimal * $1, updated_at = now() 
 		FROM asset_categories ac
 		WHERE assets.category_id = ac.id
 			AND assets.user_id = ac.user_id

@@ -18,6 +18,7 @@ type assetUsecase struct {
 	log           *log.Logger
 	repo          domain.AssetRepository
 	yahooProvider domain.YahooProvider
+	tx            domain.TransactionManager
 }
 
 type AssetUsecase interface {
@@ -30,8 +31,8 @@ type AssetUsecase interface {
 	UpdateStockPrices(ctx context.Context) error
 }
 
-func NewAssetUsecase(log *log.Logger, repo domain.AssetRepository, yahooProvider domain.YahooProvider) AssetUsecase {
-	return &assetUsecase{log, repo, yahooProvider}
+func NewAssetUsecase(log *log.Logger, repo domain.AssetRepository, yahooProvider domain.YahooProvider, tx domain.TransactionManager) AssetUsecase {
+	return &assetUsecase{log, repo, yahooProvider, tx}
 }
 
 func (u *assetUsecase) ListAsset(ctx context.Context, req *domain.ListAssetRequest) (resp pkg.Response) {
@@ -240,9 +241,23 @@ func (u *assetUsecase) UpdateStockPrices(ctx context.Context) error {
 				return
 			}
 
-			err = u.repo.UpdateStockPrice(ctx, t, price)
+			err = u.tx.WithTransaction(ctx, func(txCtx context.Context) error {
+				err = u.repo.LockActiveStocks(txCtx, t)
+				if err != nil {
+					u.log.Printf("[ERROR] Failed to lock stock price for ticker %s: %v", t, err)
+					return err
+				}
+
+				err = u.repo.UpdateStockPrice(txCtx, t, price)
+				if err != nil {
+					u.log.Printf("[ERROR] Failed to update stock price for ticker %s: %v", t, err)
+					return err
+				}
+
+				return nil
+			})
+
 			if err != nil {
-				u.log.Printf("[ERROR] Failed to update stock price for ticker %s: %v", t, err)
 				errChan <- err
 				return
 			}
