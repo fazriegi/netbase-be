@@ -303,6 +303,11 @@ func (r *transactionRepository) GetByID(ctx context.Context, id, userID uuid.UUI
 		LEFT JOIN liabilities ON liabilities.id = transactions.liability_id AND liabilities.user_id = transactions.user_id
 		WHERE transactions.id = $1 AND transactions.user_id = $2
 	`
+
+	if isTransaction(ctx) {
+		query += `FOR UPDATE OF transactions`
+	}
+
 	err := db.GetContext(ctx, &tx, query, id, userID)
 	if err == sql.ErrNoRows {
 		return nil, errors.New(constant.ErrNotFound)
