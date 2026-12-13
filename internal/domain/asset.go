@@ -96,4 +96,5 @@ type AssetRepository interface {
 	Update(ctx context.Context, data *AssetDB) error
 	GetTickers(ctx context.Context) (*[]string, error)
 	UpdateStockPrice(ctx context.Context, ticker string, price decimal.Decimal) error
+	LockActiveStocks(ctx context.Context, ticker string) error
 }

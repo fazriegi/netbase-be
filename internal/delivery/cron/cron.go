@@ -29,7 +29,7 @@ func Start(db *sqlx.DB, logger *log.Logger) func() {
 	// Stock
 	yahooProvider := yahoo.NewYahooProvider(os.Getenv("RAPID_API_KEY"))
 	assetRepo := repository.NewAssetRepository(db)
-	assetUC := usecase.NewAssetUsecase(logger, assetRepo, yahooProvider)
+	assetUC := usecase.NewAssetUsecase(logger, assetRepo, yahooProvider, txManager)
 	UpdateStockPrice(s, assetUC, logger)
 
 	s.StartAsync()
