@@ -1,6 +1,8 @@
 package validator
 
 import (
+	"errors"
+	"fmt"
 	"reflect"
 	"regexp"
 	"strings"
@@ -11,6 +13,7 @@ import (
 )
 
 var (
+	validate         *validator.Validate
 	digitRegex       = regexp.MustCompile(`\d`)
 	specialCharRegex = regexp.MustCompile(`[^\w\s]`)
 	lowerRegex       = regexp.MustCompile(`[a-z]`)
@@ -18,20 +21,12 @@ var (
 	tickerRegex      = regexp.MustCompile(`^[A-Za-z0-9.\-]{1,20}$`)
 )
 
-type ValidationErrResponse struct {
-	FailedField string `json:"failed_field"`
-	Tag         string `json:"tag"`
-	TagValue    string `json:"tag_value"`
-}
-
-func ValidateRequest(data any) []ValidationErrResponse {
-	var validationErrors []ValidationErrResponse
-
-	validate := validator.New()
-	validate.RegisterValidation("password", password)        // register custom validator
-	validate.RegisterValidation("date", date)                // register custom validator
-	validate.RegisterValidation("decimal", decimalValidator) // register custom validator
-	validate.RegisterValidation("ticker", tickerValidator)   // register custom validator
+func init() {
+	validate = validator.New()
+	_ = validate.RegisterValidation("password", password)
+	_ = validate.RegisterValidation("date", date)
+	_ = validate.RegisterValidation("decimal", decimalValidator)
+	_ = validate.RegisterValidation("ticker", tickerValidator)
 
 	validate.RegisterTagNameFunc(func(fld reflect.StructField) string {
 		name := fld.Tag.Get("json")
@@ -52,20 +47,87 @@ func ValidateRequest(data any) []ValidationErrResponse {
 
 		return name
 	})
+}
+
+type ValidationErrResponse struct {
+	Field   string `json:"field"`
+	Message string `json:"message"`
+}
+
+func ValidateRequest(data any) []ValidationErrResponse {
+	var validationErrors []ValidationErrResponse
 
 	err := validate.Struct(data)
-	if err != nil {
-		for _, err := range err.(validator.ValidationErrors) {
-			var validationErr ValidationErrResponse
-			validationErr.FailedField = err.Field()
-			validationErr.Tag = err.Tag()
-			validationErr.TagValue = err.Param()
+	if err == nil {
+		return validationErrors
+	}
 
-			validationErrors = append(validationErrors, validationErr)
+	var errs validator.ValidationErrors
+	if errors.As(err, &errs) {
+		for _, fe := range errs {
+			validationErrors = append(validationErrors, ValidationErrResponse{
+				Field:   fe.Field(),
+				Message: formatValidationMessage(fe),
+			})
 		}
 	}
 
 	return validationErrors
+}
+
+func formatValidationMessage(fe validator.FieldError) string {
+	field := fe.Field()
+	param := fe.Param()
+
+	switch fe.Tag() {
+	case "required":
+		return fmt.Sprintf("%s is required", field)
+	case "email":
+		return fmt.Sprintf("%s must be a valid email address", field)
+	case "max":
+		return fmt.Sprintf("%s must be at most %s characters", field, param)
+	case "min":
+		return fmt.Sprintf("%s must be at least %s", field, param)
+	case "gte":
+		return fmt.Sprintf("%s must be greater than or equal to %s", field, param)
+	case "lte":
+		return fmt.Sprintf("%s must be less than or equal to %s", field, param)
+	case "gt":
+		return fmt.Sprintf("%s must be greater than %s", field, param)
+	case "lt":
+		return fmt.Sprintf("%s must be less than %s", field, param)
+	case "number":
+		return fmt.Sprintf("%s must be a valid number", field)
+	case "oneof":
+		return fmt.Sprintf("%s must be one of: %s", field, strings.Join(strings.Fields(param), ", "))
+	case "datetime":
+		return fmt.Sprintf("%s must match format %s", field, param)
+	case "date":
+		format := param
+		if format == "" {
+			format = "YYYY-MM"
+		}
+		return fmt.Sprintf("%s must be a valid date in format %s", field, format)
+	case "password":
+		return "password must be 8-72 characters and include uppercase, lowercase, number, and special character"
+	case "ticker":
+		return fmt.Sprintf("%s must be 1-20 characters using only letters, numbers, dots, or hyphens", field)
+	case "decimal":
+		switch param {
+		case "gt=0", "positive":
+			return fmt.Sprintf("%s must be greater than 0", field)
+		case "gte=0":
+			return fmt.Sprintf("%s must be greater than or equal to 0", field)
+		case "lt=0":
+			return fmt.Sprintf("%s must be less than 0", field)
+		case "lte=0":
+			return fmt.Sprintf("%s must be less than or equal to 0", field)
+		default:
+			return fmt.Sprintf("%s must be a valid decimal number", field)
+		}
+	default:
+		return fmt.Sprintf("%s is invalid", field)
+	}
 }
 
 func password(fl validator.FieldLevel) bool {

@@ -152,11 +152,10 @@ func (h *LiabilityHandler) validateLiabilityDetails(categoryType string, details
 	detailsBytes, err := json.Marshal(details)
 	if err != nil {
 		h.logger.Printf("[ERROR] json.Marshal - invalid details: %s", err.Error())
-		return append(detailErrors, validator.ValidationErrResponse{
-			FailedField: "details",
-			Tag:         "invalid_format",
-			TagValue:    "",
-		})
+		return []validator.ValidationErrResponse{{
+			Field:   "details",
+			Message: "details has an invalid format",
+		}}
 	}
 
 	switch categoryType {
@@ -164,34 +163,31 @@ func (h *LiabilityHandler) validateLiabilityDetails(categoryType string, details
 		var detail domain.ShortTermLiability
 		if err := json.Unmarshal(detailsBytes, &detail); err != nil {
 			h.logger.Printf("[ERROR] json.Unmarshal - invalid details: %s", err.Error())
-			return append(detailErrors, validator.ValidationErrResponse{
-				FailedField: "details",
-				Tag:         "invalid_format",
-				TagValue:    "",
-			})
+			return []validator.ValidationErrResponse{{
+				Field:   "details",
+				Message: "details has an invalid format",
+			}}
 		}
 		detailErrors = validator.ValidateRequest(&detail)
 	case "long_term":
 		var detail domain.LongTermLiability
 		if err := json.Unmarshal(detailsBytes, &detail); err != nil {
 			h.logger.Printf("[ERROR] json.Unmarshal - invalid details: %s", err.Error())
-			return append(detailErrors, validator.ValidationErrResponse{
-				FailedField: "details",
-				Tag:         "invalid_format",
-				TagValue:    "",
-			})
+			return []validator.ValidationErrResponse{{
+				Field:   "details",
+				Message: "details has an invalid format",
+			}}
 		}
 		detailErrors = validator.ValidateRequest(&detail)
 	default:
-		detailErrors = append(detailErrors, validator.ValidationErrResponse{
-			FailedField: "category_type",
-			Tag:         "invalid",
-			TagValue:    categoryType,
-		})
+		return []validator.ValidationErrResponse{{
+			Field:   "category_type",
+			Message: "category_type must be one of: short_term, long_term",
+		}}
 	}
 
 	for i := range detailErrors {
-		detailErrors[i].FailedField = "details." + detailErrors[i].FailedField
+		detailErrors[i].Field = "details." + detailErrors[i].Field
 	}
 
 	return detailErrors
