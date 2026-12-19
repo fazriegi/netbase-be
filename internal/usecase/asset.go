@@ -315,8 +315,8 @@ func validateAssetDetails(cat *domain.Category, details any) []validator.Validat
 	detailsBytes, err := json.Marshal(details)
 	if err != nil {
 		return []validator.ValidationErrResponse{{
-			FailedField: "details",
-			Tag:         "invalid_format",
+			Field:   "details",
+			Message: "details has an invalid format",
 		}}
 	}
 
@@ -324,34 +324,34 @@ func validateAssetDetails(cat *domain.Category, details any) []validator.Validat
 	case "liquid":
 		var detail domain.LiquidAsset
 		if err := json.Unmarshal(detailsBytes, &detail); err != nil {
-			return []validator.ValidationErrResponse{{FailedField: "details", Tag: "invalid_format"}}
+			return []validator.ValidationErrResponse{{Field: "details", Message: "details has an invalid format"}}
 		}
 		detailErrors = validator.ValidateRequest(&detail)
 
 	case "investment":
 		var detail domain.InvestmentAsset
 		if err := json.Unmarshal(detailsBytes, &detail); err != nil {
-			return []validator.ValidationErrResponse{{FailedField: "details", Tag: "invalid_format"}}
+			return []validator.ValidationErrResponse{{Field: "details", Message: "details has an invalid format"}}
 		}
 		detailErrors = validator.ValidateRequest(&detail)
 
 		if cat.SupportsTicker && strings.TrimSpace(detail.TickerSymbol) == "" {
 			detailErrors = append(detailErrors, validator.ValidationErrResponse{
-				FailedField: "ticker_symbol",
-				Tag:         "required",
+				Field:   "ticker_symbol",
+				Message: "ticker_symbol is required",
 			})
 		}
 
 	case "physical":
 		var detail domain.PhysicalAsset
 		if err := json.Unmarshal(detailsBytes, &detail); err != nil {
-			return []validator.ValidationErrResponse{{FailedField: "details", Tag: "invalid_format"}}
+			return []validator.ValidationErrResponse{{Field: "details", Message: "details has an invalid format"}}
 		}
 		detailErrors = validator.ValidateRequest(&detail)
 	}
 
 	for i := range detailErrors {
-		detailErrors[i].FailedField = "details." + detailErrors[i].FailedField
+		detailErrors[i].Field = "details." + detailErrors[i].Field
 	}
 
 	return detailErrors
