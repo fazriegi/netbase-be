@@ -146,9 +146,9 @@ func (r *assetRepository) GetCategoryByID(ctx context.Context, id, userId uuid.U
 	query := `
 		SELECT id, name, base_type, supports_ticker
 		FROM asset_categories 
-		WHERE id = $1`
+		WHERE id = $1 AND user_id = $2`
 
-	err := db.GetContext(ctx, &category, query, id)
+	err := db.GetContext(ctx, &category, query, id, userId)
 	if err == sql.ErrNoRows {
 		return nil, errors.New(constant.ErrNotFound)
 	}
@@ -161,7 +161,7 @@ func (r *assetRepository) GetByID(ctx context.Context, id, userId uuid.UUID) (*d
 	var asset domain.Asset
 	query := `
 		SELECT assets.id, assets.user_id, assets.category_id, assets.name, assets.current_value, assets.details, assets.is_active, ac."name" as category, 
-			ac.base_type as category_type
+			ac.base_type as category_type, ac.supports_ticker
 		FROM assets 
 		JOIN asset_categories ac ON assets.user_id = ac.user_id AND assets.category_id = ac.id
 		WHERE assets.id = $1 AND assets.user_id = $2`

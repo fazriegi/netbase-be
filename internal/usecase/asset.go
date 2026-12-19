@@ -113,13 +113,14 @@ func (u *assetUsecase) GetByID(ctx context.Context, id uuid.UUID) (resp pkg.Resp
 	}
 
 	dataResponse := domain.GetAssetByIDResponse{
-		ID:           asset.ID,
-		CategoryID:   asset.CategoryID,
-		Category:     asset.Category,
-		CategoryType: asset.CategoryType,
-		Name:         asset.Name,
-		IsActive:     asset.IsActive,
-		CurrentValue: asset.CurrentValue,
+		ID:             asset.ID,
+		CategoryID:     asset.CategoryID,
+		Category:       asset.Category,
+		CategoryType:   asset.CategoryType,
+		Name:           asset.Name,
+		IsActive:       asset.IsActive,
+		CurrentValue:   asset.CurrentValue,
+		SupportsTicker: asset.SupportsTicker,
 	}
 
 	if asset.Details != nil {
