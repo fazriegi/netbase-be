@@ -151,10 +151,10 @@ func (r *userRepo) SeedDefaultCategories(ctx context.Context, userID uuid.UUID) 
 		{UserID: userID, Name: "Cash", BaseType: "liquid"},
 		{UserID: userID, Name: "Savings", BaseType: "liquid"},
 		{UserID: userID, Name: "Bond", BaseType: "investment"},
-		{UserID: userID, Name: "Crypto", BaseType: "investment"},
+		{UserID: userID, Name: "Crypto", BaseType: "investment", SupportsTicker: true},
 		{UserID: userID, Name: "Gold", BaseType: "physical"},
 		{UserID: userID, Name: "Mutual Fund", BaseType: "investment"},
-		{UserID: userID, Name: "Stock", BaseType: "investment"},
+		{UserID: userID, Name: "Stock", BaseType: "investment", SupportsTicker: true},
 		{UserID: userID, Name: "Electronics", BaseType: "physical"},
 		{UserID: userID, Name: "Property", BaseType: "physical"},
 		{UserID: userID, Name: "Vehicle", BaseType: "physical"},
@@ -190,8 +190,8 @@ func (r *userRepo) SeedDefaultCategories(ctx context.Context, userID uuid.UUID) 
 	}
 
 	queryAsset := `
-		INSERT INTO asset_categories (user_id, name, base_type) 
-		VALUES (:user_id, :name, :base_type)`
+		INSERT INTO asset_categories (user_id, name, base_type, supports_ticker) 
+		VALUES (:user_id, :name, :base_type, :supports_ticker)`
 	if _, err := db.NamedExecContext(ctx, queryAsset, defaultAssets); err != nil {
 		return err
 	}

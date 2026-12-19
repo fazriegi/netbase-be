@@ -6,11 +6,13 @@ import (
 	"log"
 	"math"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/fazriegi/netbase-be/internal/domain"
 	"github.com/fazriegi/netbase-be/pkg"
 	"github.com/fazriegi/netbase-be/pkg/constant"
+	"github.com/fazriegi/netbase-be/pkg/validator"
 	"github.com/google/uuid"
 )
 
@@ -156,6 +158,21 @@ func (u *assetUsecase) Create(ctx context.Context, req *domain.CreateAsset) (res
 	userId := ctx.Value("user_id").(uuid.UUID)
 	req.UserId = userId
 
+	category, err := u.repo.GetCategoryByID(ctx, req.CategoryID, req.UserId)
+	if err != nil {
+		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
+	}
+
+	detailErrors := validateAssetDetails(category, req.Details)
+	if len(detailErrors) > 0 {
+		return pkg.NewResponse(
+			http.StatusUnprocessableEntity,
+			constant.ErrValidation,
+			map[string]any{"errors": detailErrors},
+			nil,
+		)
+	}
+
 	var detailsDB any
 	if req.Details != nil {
 		b, err := json.Marshal(req.Details)
@@ -175,7 +192,7 @@ func (u *assetUsecase) Create(ctx context.Context, req *domain.CreateAsset) (res
 		IsActive:     *req.IsActive,
 	}
 
-	err := u.repo.Insert(ctx, assetDB)
+	err = u.repo.Insert(ctx, assetDB)
 	if err != nil {
 		u.log.Printf("[ERROR] repo.Insert: %s", err.Error())
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
@@ -187,6 +204,21 @@ func (u *assetUsecase) Create(ctx context.Context, req *domain.CreateAsset) (res
 func (u *assetUsecase) Update(ctx context.Context, req *domain.UpdateAsset) (resp pkg.Response) {
 	userId := ctx.Value("user_id").(uuid.UUID)
 	req.UserId = userId
+
+	category, err := u.repo.GetCategoryByID(ctx, req.CategoryID, req.UserId)
+	if err != nil {
+		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
+	}
+
+	detailErrors := validateAssetDetails(category, req.Details)
+	if len(detailErrors) > 0 {
+		return pkg.NewResponse(
+			http.StatusUnprocessableEntity,
+			constant.ErrValidation,
+			map[string]any{"errors": detailErrors},
+			nil,
+		)
+	}
 
 	var detailsDB any
 	if req.Details != nil {
@@ -208,7 +240,7 @@ func (u *assetUsecase) Update(ctx context.Context, req *domain.UpdateAsset) (res
 		IsActive:     *req.IsActive,
 	}
 
-	err := u.repo.Update(ctx, assetDB)
+	err = u.repo.Update(ctx, assetDB)
 	if err != nil {
 		u.log.Printf("[ERROR] repo.Update: %s", err.Error())
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
@@ -275,4 +307,52 @@ func (u *assetUsecase) UpdateStockPrices(ctx context.Context) error {
 	}
 
 	return lastErr
+}
+
+func validateAssetDetails(cat *domain.Category, details any) []validator.ValidationErrResponse {
+	var detailErrors []validator.ValidationErrResponse
+
+	detailsBytes, err := json.Marshal(details)
+	if err != nil {
+		return []validator.ValidationErrResponse{{
+			FailedField: "details",
+			Tag:         "invalid_format",
+		}}
+	}
+
+	switch cat.BaseType {
+	case "liquid":
+		var detail domain.LiquidAsset
+		if err := json.Unmarshal(detailsBytes, &detail); err != nil {
+			return []validator.ValidationErrResponse{{FailedField: "details", Tag: "invalid_format"}}
+		}
+		detailErrors = validator.ValidateRequest(&detail)
+
+	case "investment":
+		var detail domain.InvestmentAsset
+		if err := json.Unmarshal(detailsBytes, &detail); err != nil {
+			return []validator.ValidationErrResponse{{FailedField: "details", Tag: "invalid_format"}}
+		}
+		detailErrors = validator.ValidateRequest(&detail)
+
+		if cat.SupportsTicker && strings.TrimSpace(detail.TickerSymbol) == "" {
+			detailErrors = append(detailErrors, validator.ValidationErrResponse{
+				FailedField: "ticker_symbol",
+				Tag:         "required",
+			})
+		}
+
+	case "physical":
+		var detail domain.PhysicalAsset
+		if err := json.Unmarshal(detailsBytes, &detail); err != nil {
+			return []validator.ValidationErrResponse{{FailedField: "details", Tag: "invalid_format"}}
+		}
+		detailErrors = validator.ValidateRequest(&detail)
+	}
+
+	for i := range detailErrors {
+		detailErrors[i].FailedField = "details." + detailErrors[i].FailedField
+	}
+
+	return detailErrors
 }

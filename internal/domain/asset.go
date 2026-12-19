@@ -90,6 +90,7 @@ type UpdateAsset struct {
 type AssetRepository interface {
 	ListAsset(ctx context.Context, req *ListAssetRequest) (*[]Asset, int, error)
 	ListCategory(ctx context.Context, userId uuid.UUID) (*[]Category, error)
+	GetCategoryByID(ctx context.Context, id, userId uuid.UUID) (*Category, error)
 	GetByID(ctx context.Context, id, userId uuid.UUID) (*Asset, error)
 	Delete(ctx context.Context, id, userId uuid.UUID) error
 	Insert(ctx context.Context, data *AssetDB) error

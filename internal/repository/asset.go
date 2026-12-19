@@ -134,10 +134,26 @@ func (r *assetRepository) ListAsset(ctx context.Context, req *domain.ListAssetRe
 func (r *assetRepository) ListCategory(ctx context.Context, userId uuid.UUID) (*[]domain.Category, error) {
 	db := getQueryer(ctx, r.db)
 	var categories = make([]domain.Category, 0)
-	query := `SELECT id, name, base_type FROM asset_categories WHERE user_id = $1 ORDER BY name ASC`
+	query := `SELECT id, name, base_type, supports_ticker FROM asset_categories WHERE user_id = $1 ORDER BY name ASC`
 	err := db.SelectContext(ctx, &categories, query, userId)
 
 	return &categories, err
+}
+
+func (r *assetRepository) GetCategoryByID(ctx context.Context, id, userId uuid.UUID) (*domain.Category, error) {
+	db := getQueryer(ctx, r.db)
+	var category domain.Category
+	query := `
+		SELECT id, name, base_type, supports_ticker
+		FROM asset_categories 
+		WHERE id = $1`
+
+	err := db.GetContext(ctx, &category, query, id)
+	if err == sql.ErrNoRows {
+		return nil, errors.New(constant.ErrNotFound)
+	}
+
+	return &category, err
 }
 
 func (r *assetRepository) GetByID(ctx context.Context, id, userId uuid.UUID) (*domain.Asset, error) {
@@ -192,7 +208,7 @@ func (r *assetRepository) GetTickers(ctx context.Context) (*[]string, error) {
 		FROM assets 
 		JOIN asset_categories ac ON assets.user_id = ac.user_id AND assets.category_id = ac.id
 		WHERE ac.base_type = 'investment'
-			AND ac.name = 'Stock'
+			AND ac.supports_ticker = true
 			AND assets.is_active = true
 	`
 	err := db.SelectContext(ctx, &tickers, query)
@@ -209,7 +225,7 @@ func (r *assetRepository) LockActiveStocks(ctx context.Context, ticker string) e
 		JOIN asset_categories ac ON assets.category_id = ac.id AND assets.user_id = ac.user_id
 		WHERE assets.is_active = true
 			AND ac.base_type = 'investment'
-			AND ac.name = 'Stock'
+			AND ac.supports_ticker = true
 			AND assets.details->>'ticker_symbol' = $1
 		ORDER BY assets.id
 		FOR UPDATE OF assets;
@@ -229,7 +245,7 @@ func (r *assetRepository) UpdateStockPrice(ctx context.Context, ticker string, p
 		WHERE assets.category_id = ac.id
 			AND assets.user_id = ac.user_id
 			AND ac.base_type = 'investment'
-			AND ac.name = 'Stock'
+			AND ac.supports_ticker = true
 			AND assets.is_active = true
 			AND assets.details->>'ticker_symbol' = $2
 	`

@@ -6,10 +6,11 @@ import (
 )
 
 type Category struct {
-	Id       uuid.UUID `db:"id" json:"id"`
-	UserID   uuid.UUID `db:"user_id" json:"-"`
-	Name     string    `db:"name" json:"name" validate:"required,max=255"`
-	BaseType string    `db:"base_type" json:"base_type" validate:"required,oneof=income expense"`
+	Id             uuid.UUID `db:"id" json:"id"`
+	UserID         uuid.UUID `db:"user_id" json:"-"`
+	Name           string    `db:"name" json:"name" validate:"required,max=255"`
+	BaseType       string    `db:"base_type" json:"base_type" validate:"required,oneof=income expense"`
+	SupportsTicker bool      `db:"supports_ticker" json:"supports_ticker"`
 }
 
 type LiquidAsset struct {
@@ -21,7 +22,7 @@ type LiquidAsset struct {
 
 type InvestmentAsset struct {
 	PlatformName string          `json:"platform_name" validate:"required"`
-	TickerSymbol string          `json:"ticker_symbol" validate:"required,ticker"`
+	TickerSymbol string          `json:"ticker_symbol" validate:"omitempty,ticker"`
 	AveragePrice decimal.Decimal `json:"average_price" validate:"required,decimal=gte=0"`
 	Quantity     decimal.Decimal `json:"quantity" validate:"required,decimal=gte=0"`
 }
