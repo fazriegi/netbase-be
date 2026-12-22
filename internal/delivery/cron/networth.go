@@ -28,7 +28,8 @@ func NetworthCalculate(s *gocron.Scheduler, networthUC usecase.NetworthUsecase, 
 	})
 
 	if err != nil {
-		appLogger.Fatalf("Failed to schedule job: %v", err)
+		appLogger.Printf("ERROR: Failed to schedule NetworthCalculate job: %v", err)
+		return
 	}
 
 	appLogger.Println("Net worth scheduler is active.")

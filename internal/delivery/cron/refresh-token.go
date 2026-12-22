@@ -28,7 +28,8 @@ func RefreshTokenCleanup(s *gocron.Scheduler, userUC usecase.UserUsecase, appLog
 	})
 
 	if err != nil {
-		appLogger.Fatalf("Failed to schedule cleanup job: %v", err)
+		appLogger.Printf("ERROR: Failed to schedule RefreshTokenCleanup job: %v", err)
+		return
 	}
 
 	appLogger.Println("Token cleanup scheduler is active.")
