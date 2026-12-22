@@ -8,7 +8,6 @@ import (
 	"github.com/fazriegi/netbase-be/internal/domain"
 	"github.com/fazriegi/netbase-be/pkg"
 	"github.com/fazriegi/netbase-be/pkg/constant"
-	"github.com/google/uuid"
 )
 
 type networthUsecase struct {
@@ -26,7 +25,10 @@ func NewNetworthUsecase(log *log.Logger, repo domain.NetworthRepository) Networt
 }
 
 func (u *networthUsecase) GetCurrent(ctx context.Context) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	networth, err := u.repo.GetCurrent(ctx, userId, nil)
 	if err != nil {

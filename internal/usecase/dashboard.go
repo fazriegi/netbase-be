@@ -9,7 +9,6 @@ import (
 	"github.com/fazriegi/netbase-be/internal/domain"
 	"github.com/fazriegi/netbase-be/pkg"
 	"github.com/fazriegi/netbase-be/pkg/constant"
-	"github.com/google/uuid"
 	"github.com/shopspring/decimal"
 )
 
@@ -39,7 +38,10 @@ func NewDashboardUsecase(
 }
 
 func (u *dashboardUsecase) GetCashflow(ctx context.Context, period string) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	userSettings, err := u.userRepo.GetUserSettings(ctx, &userId)
 	if err != nil {
@@ -96,7 +98,10 @@ func (u *dashboardUsecase) GetCashflow(ctx context.Context, period string) (resp
 }
 
 func (u *dashboardUsecase) GetActiveMilestone(ctx context.Context) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	milestoneData, err := u.mlRepo.GetCurrent(ctx, &domain.GetMilestone{
 		UserId: userId,
@@ -150,7 +155,10 @@ func (u *dashboardUsecase) GetActiveMilestone(ctx context.Context) (resp pkg.Res
 }
 
 func (u *dashboardUsecase) GetNetworthSummary(ctx context.Context) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	userSettings, err := u.userRepo.GetUserSettings(ctx, &userId)
 	var cycleStartDate *time.Time
@@ -182,7 +190,10 @@ func (u *dashboardUsecase) GetNetworthSummary(ctx context.Context) (resp pkg.Res
 }
 
 func (u *dashboardUsecase) GetNetworthHistory(ctx context.Context, req *domain.DashboardNetworthHistoryRequest) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	histories, err := u.nwRepo.GetNetworthHistory(ctx, &domain.ListNetworthHistoryRequest{
 		Timeframe: req.Timeframe,

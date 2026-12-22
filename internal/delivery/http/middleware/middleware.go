@@ -1,12 +1,12 @@
 package middleware
 
 import (
-	"context"
 	"errors"
 	"io"
+	"math"
 	"mime"
-	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -19,7 +19,7 @@ import (
 
 const MaxRequestBodyBytes = 1 << 20 // 1 MB
 
-var errRequestBodyTooLarge = errors.New("http: request body too large")
+var ErrRequestBodyTooLarge = errors.New("http: request body too large")
 
 // bodyLimitReadCloser caps request body reads without touching http.ResponseWriter headers,
 // avoiding the net/http MaxBytesReader header race (GO-2026-6859).
@@ -33,7 +33,7 @@ func (b *bodyLimitReadCloser) Read(p []byte) (int, error) {
 		var scratch [1]byte
 		n, err := b.rc.Read(scratch[:])
 		if n > 0 {
-			return 0, errRequestBodyTooLarge
+			return 0, ErrRequestBodyTooLarge
 		}
 		return 0, err
 	}
@@ -69,7 +69,7 @@ func MiddlewareAuth(next http.Handler) http.Handler {
 			return
 		}
 
-		ctx := context.WithValue(r.Context(), "user_id", parsedUserID)
+		ctx := pkg.WithUserID(r.Context(), parsedUserID)
 		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
@@ -107,7 +107,7 @@ func RequestSecurity(allowedOrigins []string) func(http.Handler) http.Handler {
 					}
 				}
 
-				if r.ContentLength > 0 {
+				if r.ContentLength != 0 {
 					ct := r.Header.Get("Content-Type")
 					mediaType, _, err := mime.ParseMediaType(ct)
 					if err != nil || mediaType != "application/json" {
@@ -127,21 +127,18 @@ type ipVisitor struct {
 	windowStart time.Time
 }
 
-var (
-	visitorsMu sync.Mutex
-	visitors   = make(map[string]*ipVisitor)
-)
-
 // RateLimitAuth limits authentication endpoints to maxRequests per window per IP address.
 func RateLimitAuth(maxRequests int, window time.Duration, next http.HandlerFunc) http.HandlerFunc {
+	var (
+		mu       sync.Mutex
+		visitors = make(map[string]*ipVisitor)
+	)
+
 	return func(w http.ResponseWriter, r *http.Request) {
-		ip, _, err := net.SplitHostPort(r.RemoteAddr)
-		if err != nil || ip == "" {
-			ip = r.RemoteAddr
-		}
+		ip := pkg.ExtractClientIP(r.RemoteAddr)
 
 		now := time.Now()
-		visitorsMu.Lock()
+		mu.Lock()
 		if len(visitors) > 10000 {
 			for k, v := range visitors {
 				if now.Sub(v.windowStart) > window {
@@ -153,20 +150,25 @@ func RateLimitAuth(maxRequests int, window time.Duration, next http.HandlerFunc)
 		v, exists := visitors[ip]
 		if !exists || now.Sub(v.windowStart) > window {
 			visitors[ip] = &ipVisitor{count: 1, windowStart: now}
-			visitorsMu.Unlock()
+			mu.Unlock()
 			next(w, r)
 			return
 		}
 
 		if v.count >= maxRequests {
-			visitorsMu.Unlock()
-			w.Header().Set("Retry-After", "60")
+			retryAfter := int(math.Ceil((window - now.Sub(v.windowStart)).Seconds()))
+			if retryAfter < 1 {
+				retryAfter = 1
+			}
+			mu.Unlock()
+
+			w.Header().Set("Retry-After", strconv.Itoa(retryAfter))
 			pkg.NewResponse(http.StatusTooManyRequests, "too many requests, please try again later", nil, nil).HTTP(w)
 			return
 		}
 
 		v.count++
-		visitorsMu.Unlock()
+		mu.Unlock()
 		next(w, r)
 	}
 }

@@ -192,7 +192,10 @@ func (uc *userUsecase) RefreshToken(ctx context.Context, refreshToken, remoteAdd
 }
 
 func (uc *userUsecase) Profile(ctx context.Context, accessToken string) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	user, err := uc.repo.GetByID(ctx, userId)
 	if err != nil {
@@ -247,7 +250,10 @@ func (uc *userUsecase) CleanupExpiredTokens(ctx context.Context) error {
 }
 
 func (uc *userUsecase) GetSettings(ctx context.Context) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	userSettings, err := uc.repo.GetUserSettings(ctx, &userId)
 	if err != nil {
@@ -263,7 +269,10 @@ func (uc *userUsecase) GetSettings(ctx context.Context) (resp pkg.Response) {
 }
 
 func (uc *userUsecase) UpdateSettings(ctx context.Context, req *domain.UserSettings) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 	req.ID = userId
 
 	if req.CycleStartDay < 1 || req.CycleStartDay > 31 {

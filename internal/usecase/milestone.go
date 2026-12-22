@@ -8,7 +8,6 @@ import (
 	"github.com/fazriegi/netbase-be/internal/domain"
 	"github.com/fazriegi/netbase-be/pkg"
 	"github.com/fazriegi/netbase-be/pkg/constant"
-	"github.com/google/uuid"
 )
 
 type milestoneUsecase struct {
@@ -31,7 +30,10 @@ func NewMilestoneUsecase(log *log.Logger, repo domain.MilestoneRepository, nwRep
 }
 
 func (u *milestoneUsecase) Create(ctx context.Context, req *domain.CreateMilestoneRequest) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	networth, err := u.nwRepo.GetCurrent(ctx, userId, nil)
 	if err != nil {

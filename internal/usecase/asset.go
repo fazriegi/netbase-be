@@ -38,7 +38,10 @@ func NewAssetUsecase(log *log.Logger, repo domain.AssetRepository, yahooProvider
 }
 
 func (u *assetUsecase) ListAsset(ctx context.Context, req *domain.ListAssetRequest) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 	req.UserId = userId
 
 	assets, total, err := u.repo.ListAsset(ctx, req)
@@ -88,7 +91,10 @@ func (u *assetUsecase) ListAsset(ctx context.Context, req *domain.ListAssetReque
 }
 
 func (u *assetUsecase) ListAssetCategory(ctx context.Context) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	categories, err := u.repo.ListCategory(ctx, userId)
 	if err != nil {
@@ -100,7 +106,10 @@ func (u *assetUsecase) ListAssetCategory(ctx context.Context) (resp pkg.Response
 }
 
 func (u *assetUsecase) GetByID(ctx context.Context, id uuid.UUID) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	asset, err := u.repo.GetByID(ctx, id, userId)
 	if err != nil {
@@ -144,7 +153,10 @@ func (u *assetUsecase) GetByID(ctx context.Context, id uuid.UUID) (resp pkg.Resp
 }
 
 func (u *assetUsecase) Delete(ctx context.Context, id uuid.UUID) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	err := u.repo.Delete(ctx, id, userId)
 	if err != nil {
@@ -156,7 +168,10 @@ func (u *assetUsecase) Delete(ctx context.Context, id uuid.UUID) (resp pkg.Respo
 }
 
 func (u *assetUsecase) Create(ctx context.Context, req *domain.CreateAsset) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 	req.UserId = userId
 
 	category, err := u.repo.GetCategoryByID(ctx, req.CategoryID, req.UserId)
@@ -203,7 +218,10 @@ func (u *assetUsecase) Create(ctx context.Context, req *domain.CreateAsset) (res
 }
 
 func (u *assetUsecase) Update(ctx context.Context, req *domain.UpdateAsset) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 	req.UserId = userId
 
 	category, err := u.repo.GetCategoryByID(ctx, req.CategoryID, req.UserId)

@@ -3,6 +3,7 @@ package pkg
 import (
 	"encoding"
 	"errors"
+	"net"
 	"net/http"
 	"reflect"
 	"strconv"
@@ -115,4 +116,18 @@ func ParseQueryParam(r *http.Request, dest interface{}) error {
 	}
 
 	return nil
+}
+
+func ExtractClientIP(remoteAddr string) string {
+	host, _, err := net.SplitHostPort(remoteAddr)
+	if err == nil && host != "" {
+		if len(host) > 45 {
+			return host[:45]
+		}
+		return host
+	}
+	if len(remoteAddr) > 45 {
+		return remoteAddr[:45]
+	}
+	return remoteAddr
 }
