@@ -48,7 +48,10 @@ func NewTransactionUsecase(
 }
 
 func (u *transactionUsecase) ListCategory(ctx context.Context, req *domain.ListCategoryRequest) (resp pkg.Response) {
-	userID := ctx.Value("user_id").(uuid.UUID)
+	userID, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 	req.UserID = userID
 
 	categories, err := u.repo.ListCategory(ctx, req)
@@ -61,7 +64,10 @@ func (u *transactionUsecase) ListCategory(ctx context.Context, req *domain.ListC
 }
 
 func (u *transactionUsecase) CreateCategory(ctx context.Context, req *domain.Category) (resp pkg.Response) {
-	userID := ctx.Value("user_id").(uuid.UUID)
+	userID, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 	req.UserID = userID
 
 	err := u.repo.InsertCategory(ctx, req)
@@ -74,7 +80,10 @@ func (u *transactionUsecase) CreateCategory(ctx context.Context, req *domain.Cat
 }
 
 func (u *transactionUsecase) DeleteCategory(ctx context.Context, id uuid.UUID) (resp pkg.Response) {
-	userID := ctx.Value("user_id").(uuid.UUID)
+	userID, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	err := u.repo.DeleteCategory(ctx, id, userID)
 	if err != nil {
@@ -90,7 +99,10 @@ func (u *transactionUsecase) DeleteCategory(ctx context.Context, id uuid.UUID) (
 }
 
 func (u *transactionUsecase) List(ctx context.Context, req *domain.ListTransactionRequest) (resp pkg.Response) {
-	userID := ctx.Value("user_id").(uuid.UUID)
+	userID, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 	req.UserID = userID
 
 	transactions, total, err := u.repo.List(ctx, req)
@@ -144,7 +156,10 @@ func (u *transactionUsecase) List(ctx context.Context, req *domain.ListTransacti
 }
 
 func (u *transactionUsecase) GetSummary(ctx context.Context, req *domain.ListTransactionRequest) (resp pkg.Response) {
-	userID := ctx.Value("user_id").(uuid.UUID)
+	userID, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 	req.UserID = userID
 
 	summary, err := u.repo.GetSummary(ctx, req)
@@ -157,7 +172,10 @@ func (u *transactionUsecase) GetSummary(ctx context.Context, req *domain.ListTra
 }
 
 func (u *transactionUsecase) GetByID(ctx context.Context, id uuid.UUID) (resp pkg.Response) {
-	userID := ctx.Value("user_id").(uuid.UUID)
+	userID, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	tx, err := u.repo.GetByID(ctx, id, userID)
 	if err != nil {
@@ -172,7 +190,10 @@ func (u *transactionUsecase) GetByID(ctx context.Context, id uuid.UUID) (resp pk
 }
 
 func (u *transactionUsecase) Create(ctx context.Context, req *domain.CreateTransaction) (resp pkg.Response) {
-	userID := ctx.Value("user_id").(uuid.UUID)
+	userID, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 	req.UserID = userID
 
 	txDate, err := time.Parse("2006-01-02", req.TransactionDate)
@@ -231,7 +252,10 @@ func (u *transactionUsecase) Create(ctx context.Context, req *domain.CreateTrans
 }
 
 func (u *transactionUsecase) Update(ctx context.Context, req *domain.CreateTransaction) (resp pkg.Response) {
-	userID := ctx.Value("user_id").(uuid.UUID)
+	userID, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 	req.UserID = userID
 
 	txDate, err := time.Parse("2006-01-02", req.TransactionDate)
@@ -309,7 +333,10 @@ func (u *transactionUsecase) Update(ctx context.Context, req *domain.CreateTrans
 }
 
 func (u *transactionUsecase) Delete(ctx context.Context, id uuid.UUID) (resp pkg.Response) {
-	userID := ctx.Value("user_id").(uuid.UUID)
+	userID, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	err := u.txManager.WithTransaction(ctx, func(txCtx context.Context) error {
 		oldTx, err := u.repo.GetByID(txCtx, id, userID)
@@ -523,7 +550,10 @@ func appendUniqueUUID(slice []uuid.UUID, id *uuid.UUID) []uuid.UUID {
 }
 
 func (u *transactionUsecase) GetAllocation(ctx context.Context, req *domain.ListTransactionRequest) (resp pkg.Response) {
-	userID := ctx.Value("user_id").(uuid.UUID)
+	userID, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 	req.UserID = userID
 
 	allocations, err := u.repo.ListAllocation(ctx, req)

@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"log"
 	"net/http"
 
@@ -81,8 +80,7 @@ func (h *AssetHandler) Delete(w http.ResponseWriter, r *http.Request) {
 func (h *AssetHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req domain.CreateAsset
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidJson, nil, nil).HTTP(w)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 
@@ -113,8 +111,7 @@ func (h *AssetHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	var req domain.UpdateAsset
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidJson, nil, nil).HTTP(w)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 

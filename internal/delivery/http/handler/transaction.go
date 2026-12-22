@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"log"
 	"net/http"
 
@@ -77,8 +76,7 @@ func (h *TransactionHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 func (h *TransactionHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req domain.CreateTransaction
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidJson, nil, nil).HTTP(w)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 
@@ -104,8 +102,7 @@ func (h *TransactionHandler) Update(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req domain.CreateTransaction
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidJson, nil, nil).HTTP(w)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 
@@ -149,8 +146,7 @@ func (h *TransactionHandler) ListCategory(w http.ResponseWriter, r *http.Request
 func (h *TransactionHandler) CreateCategory(w http.ResponseWriter, r *http.Request) {
 	var req domain.Category
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidJson, nil, nil).HTTP(w)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 

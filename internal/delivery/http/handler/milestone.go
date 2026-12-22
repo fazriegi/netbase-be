@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"encoding/json"
 	"log"
 	"net/http"
 
@@ -30,8 +29,7 @@ func NewMilestoneHandler(mux *http.ServeMux, uc usecase.MilestoneUsecase, logger
 func (h *MilestoneHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req domain.CreateMilestoneRequest
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidJson, nil, nil).HTTP(w)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 

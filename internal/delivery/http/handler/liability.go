@@ -41,8 +41,7 @@ func (h *LiabilityHandler) ListCategory(w http.ResponseWriter, r *http.Request) 
 func (h *LiabilityHandler) Create(w http.ResponseWriter, r *http.Request) {
 	var req domain.CreateLiability
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidJson, nil, nil).HTTP(w)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 
@@ -106,8 +105,7 @@ func (h *LiabilityHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	var req domain.CreateLiability
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidJson, nil, nil).HTTP(w)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 

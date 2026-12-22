@@ -1,10 +1,8 @@
 package handler
 
 import (
-	"encoding/json"
 	"fmt"
 	"log"
-	"net"
 	"net/http"
 	"os"
 	"strings"
@@ -37,20 +35,6 @@ func NewUserHandler(mux *http.ServeMux, uc usecase.UserUsecase, logger *log.Logg
 	mux.Handle("GET /v1/profile", middleware.MiddlewareAuth(http.HandlerFunc(handler.Profile)))
 	mux.Handle("GET /v1/users/settings", middleware.MiddlewareAuth(http.HandlerFunc(handler.GetSettings)))
 	mux.Handle("PUT /v1/users/settings", middleware.MiddlewareAuth(http.HandlerFunc(handler.UpdateSettings)))
-}
-
-func extractClientIP(remoteAddr string) string {
-	host, _, err := net.SplitHostPort(remoteAddr)
-	if err == nil && host != "" {
-		if len(host) > 45 {
-			return host[:45]
-		}
-		return host
-	}
-	if len(remoteAddr) > 45 {
-		return remoteAddr[:45]
-	}
-	return remoteAddr
 }
 
 func (h *UserHandler) setAuthCookies(w http.ResponseWriter, accessToken, refreshToken string) {
@@ -94,8 +78,7 @@ func (h *UserHandler) setAuthCookies(w http.ResponseWriter, accessToken, refresh
 func (h *UserHandler) Register(w http.ResponseWriter, r *http.Request) {
 	var req domain.RegisterRequest
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidJson, nil, nil).HTTP(w)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 
@@ -117,8 +100,7 @@ func (h *UserHandler) Register(w http.ResponseWriter, r *http.Request) {
 func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 	var req domain.LoginRequest
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidJson, nil, nil).HTTP(w)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 
@@ -133,7 +115,7 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	req.RemoteAddr = extractClientIP(r.RemoteAddr)
+	req.RemoteAddr = pkg.ExtractClientIP(r.RemoteAddr)
 
 	response := h.usecase.Login(r.Context(), &req)
 	if response.Data != nil {
@@ -166,7 +148,7 @@ func (h *UserHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	response := h.usecase.RefreshToken(r.Context(), cookie.Value, extractClientIP(r.RemoteAddr))
+	response := h.usecase.RefreshToken(r.Context(), cookie.Value, pkg.ExtractClientIP(r.RemoteAddr))
 	if response.Data != nil {
 		data, ok := response.Data.(map[string]any)
 		if !ok {
@@ -221,8 +203,7 @@ func (h *UserHandler) GetSettings(w http.ResponseWriter, r *http.Request) {
 func (h *UserHandler) UpdateSettings(w http.ResponseWriter, r *http.Request) {
 	var req domain.UserSettings
 
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidJson, nil, nil).HTTP(w)
+	if !decodeJSON(w, r, &req) {
 		return
 	}
 

@@ -32,7 +32,10 @@ func NewLiabilityUsecase(log *log.Logger, repo domain.LiabilityRepository) Liabi
 }
 
 func (u *liabilityUsecase) ListCategory(ctx context.Context) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	categories, err := u.repo.ListCategory(ctx, userId)
 	if err != nil {
@@ -44,7 +47,10 @@ func (u *liabilityUsecase) ListCategory(ctx context.Context) (resp pkg.Response)
 }
 
 func (u *liabilityUsecase) Create(ctx context.Context, req *domain.CreateLiability) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 	req.UserId = userId
 
 	var detailsDB any
@@ -76,7 +82,10 @@ func (u *liabilityUsecase) Create(ctx context.Context, req *domain.CreateLiabili
 }
 
 func (u *liabilityUsecase) List(ctx context.Context, req *domain.ListLiabilityRequest) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 	req.UserId = userId
 
 	liabilities, total, err := u.repo.List(ctx, req)
@@ -125,7 +134,10 @@ func (u *liabilityUsecase) List(ctx context.Context, req *domain.ListLiabilityRe
 }
 
 func (u *liabilityUsecase) GetByID(ctx context.Context, id uuid.UUID) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	liability, err := u.repo.GetByID(ctx, id, userId)
 	if err != nil {
@@ -168,7 +180,10 @@ func (u *liabilityUsecase) GetByID(ctx context.Context, id uuid.UUID) (resp pkg.
 }
 
 func (u *liabilityUsecase) Update(ctx context.Context, req *domain.CreateLiability) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 	req.UserId = userId
 
 	var detailsDB any
@@ -201,7 +216,10 @@ func (u *liabilityUsecase) Update(ctx context.Context, req *domain.CreateLiabili
 }
 
 func (u *liabilityUsecase) Delete(ctx context.Context, id uuid.UUID) (resp pkg.Response) {
-	userId := ctx.Value("user_id").(uuid.UUID)
+	userId, ok := pkg.UserIDFromContext(ctx)
+	if !ok {
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrNotAuthorized, nil, nil)
+	}
 
 	err := u.repo.Delete(ctx, id, userId)
 	if err != nil {
