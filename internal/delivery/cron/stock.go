@@ -34,7 +34,8 @@ func UpdateStockPrice(s *gocron.Scheduler, assetUC usecase.AssetUsecase, appLogg
 	})
 
 	if err != nil {
-		appLogger.Fatalf("Failed to schedule job: %v", err)
+		appLogger.Printf("ERROR: Failed to schedule UpdateStockPrice job: %v", err)
+		return
 	}
 
 	appLogger.Println("Stock price update scheduler is active.")
