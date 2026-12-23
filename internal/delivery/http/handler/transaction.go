@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/fazriegi/netbase-be/internal/delivery/http/middleware"
@@ -15,13 +15,11 @@ import (
 
 type TransactionHandler struct {
 	usecase usecase.TransactionUsecase
-	logger  *log.Logger
 }
 
-func NewTransactionHandler(mux *http.ServeMux, uc usecase.TransactionUsecase, logger *log.Logger) {
+func NewTransactionHandler(mux *http.ServeMux, uc usecase.TransactionUsecase) {
 	h := &TransactionHandler{
 		usecase: uc,
-		logger:  logger,
 	}
 
 	mux.Handle("GET /v1/transactions", middleware.MiddlewareAuth(http.HandlerFunc(h.List)))
@@ -41,7 +39,7 @@ func (h *TransactionHandler) List(w http.ResponseWriter, r *http.Request) {
 	var req domain.ListTransactionRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		h.logger.Printf("[ERROR] parsing query params: %s", err.Error())
+		slog.Error("parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}
@@ -53,7 +51,7 @@ func (h *TransactionHandler) GetSummary(w http.ResponseWriter, r *http.Request) 
 	var req domain.ListTransactionRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		h.logger.Printf("[ERROR] parsing query params: %s", err.Error())
+		slog.Error("parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}
@@ -65,7 +63,7 @@ func (h *TransactionHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		h.logger.Printf("[ERROR] uuid.Parse - invalid UUID format: %s", err.Error())
+		slog.Error("uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -96,7 +94,7 @@ func (h *TransactionHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		h.logger.Printf("[ERROR] uuid.Parse - invalid UUID format: %s", err.Error())
+		slog.Error("uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -123,7 +121,7 @@ func (h *TransactionHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		h.logger.Printf("[ERROR] uuid.Parse - invalid UUID format: %s", err.Error())
+		slog.Error("uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -135,7 +133,7 @@ func (h *TransactionHandler) ListCategory(w http.ResponseWriter, r *http.Request
 	var req domain.ListCategoryRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		h.logger.Printf("[ERROR] parsing query params: %s", err.Error())
+		slog.Error("parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}
@@ -166,7 +164,7 @@ func (h *TransactionHandler) DeleteCategory(w http.ResponseWriter, r *http.Reque
 	id := r.PathValue("id")
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		h.logger.Printf("[ERROR] uuid.Parse - invalid UUID format: %s", err.Error())
+		slog.Error("uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -178,7 +176,7 @@ func (h *TransactionHandler) GetAllocation(w http.ResponseWriter, r *http.Reques
 	var req domain.ListTransactionRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		h.logger.Printf("[ERROR] parsing query params: %s", err.Error())
+		slog.Error("parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}

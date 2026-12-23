@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"log"
 	"net/http"
 
 	"github.com/fazriegi/netbase-be/internal/delivery/http/middleware"
@@ -14,13 +13,11 @@ import (
 
 type MilestoneHandler struct {
 	usecase usecase.MilestoneUsecase
-	logger  *log.Logger
 }
 
-func NewMilestoneHandler(mux *http.ServeMux, uc usecase.MilestoneUsecase, logger *log.Logger) {
+func NewMilestoneHandler(mux *http.ServeMux, uc usecase.MilestoneUsecase) {
 	handler := &MilestoneHandler{
 		usecase: uc,
-		logger:  logger,
 	}
 
 	mux.Handle("POST /v1/milestones", middleware.MiddlewareAuth(http.HandlerFunc(handler.Create)))

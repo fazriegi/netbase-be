@@ -2,7 +2,7 @@ package handler
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -18,13 +18,11 @@ import (
 
 type UserHandler struct {
 	usecase usecase.UserUsecase
-	logger  *log.Logger
 }
 
-func NewUserHandler(mux *http.ServeMux, uc usecase.UserUsecase, logger *log.Logger) {
+func NewUserHandler(mux *http.ServeMux, uc usecase.UserUsecase) {
 	handler := &UserHandler{
 		usecase: uc,
-		logger:  logger,
 	}
 
 	mux.HandleFunc("POST /v1/register", middleware.RateLimitAuth(10, time.Minute, handler.Register))
@@ -121,7 +119,7 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 	if response.Data != nil {
 		data, ok := response.Data.(map[string]any)
 		if !ok {
-			h.logger.Printf("[ERROR] failed to convert data")
+			slog.Error("failed to convert data")
 			pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil).HTTP(w)
 
 			return
@@ -152,7 +150,7 @@ func (h *UserHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 	if response.Data != nil {
 		data, ok := response.Data.(map[string]any)
 		if !ok {
-			h.logger.Printf("[ERROR] failed to convert data")
+			slog.Error("failed to convert data")
 			pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil).HTTP(w)
 
 			return

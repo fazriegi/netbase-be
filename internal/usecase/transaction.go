@@ -3,7 +3,7 @@ package usecase
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"math"
 	"net/http"
 	"strings"
@@ -17,7 +17,6 @@ import (
 )
 
 type transactionUsecase struct {
-	log       *log.Logger
 	repo      domain.TransactionRepository
 	txManager domain.TransactionManager
 	assetRepo domain.AssetRepository
@@ -38,13 +37,12 @@ type TransactionUsecase interface {
 }
 
 func NewTransactionUsecase(
-	log *log.Logger,
 	repo domain.TransactionRepository,
 	txManager domain.TransactionManager,
 	assetRepo domain.AssetRepository,
 	liabRepo domain.LiabilityRepository,
 ) TransactionUsecase {
-	return &transactionUsecase{log, repo, txManager, assetRepo, liabRepo}
+	return &transactionUsecase{repo, txManager, assetRepo, liabRepo}
 }
 
 func (u *transactionUsecase) ListCategory(ctx context.Context, req *domain.ListCategoryRequest) (resp pkg.Response) {
@@ -56,7 +54,7 @@ func (u *transactionUsecase) ListCategory(ctx context.Context, req *domain.ListC
 
 	categories, err := u.repo.ListCategory(ctx, req)
 	if err != nil {
-		u.log.Printf("[ERROR] repo.ListCategory: %s", err.Error())
+		slog.Error("repo.ListCategory", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -72,7 +70,7 @@ func (u *transactionUsecase) CreateCategory(ctx context.Context, req *domain.Cat
 
 	err := u.repo.InsertCategory(ctx, req)
 	if err != nil {
-		u.log.Printf("[ERROR] repo.InsertCategory: %s", err.Error())
+		slog.Error("repo.InsertCategory", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -91,7 +89,7 @@ func (u *transactionUsecase) DeleteCategory(ctx context.Context, id uuid.UUID) (
 			return pkg.NewResponse(http.StatusBadRequest, "Category is used by some transactions", nil, nil)
 		}
 
-		u.log.Printf("[ERROR] repo.DeleteCategory: %s", err.Error())
+		slog.Error("repo.DeleteCategory", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -107,7 +105,7 @@ func (u *transactionUsecase) List(ctx context.Context, req *domain.ListTransacti
 
 	transactions, total, err := u.repo.List(ctx, req)
 	if err != nil {
-		u.log.Printf("[ERROR] repo.List: %s", err.Error())
+		slog.Error("repo.List", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -164,7 +162,7 @@ func (u *transactionUsecase) GetSummary(ctx context.Context, req *domain.ListTra
 
 	summary, err := u.repo.GetSummary(ctx, req)
 	if err != nil {
-		u.log.Printf("[ERROR] repo.GetSummary: %s", err.Error())
+		slog.Error("repo.GetSummary", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -180,7 +178,7 @@ func (u *transactionUsecase) GetByID(ctx context.Context, id uuid.UUID) (resp pk
 	tx, err := u.repo.GetByID(ctx, id, userID)
 	if err != nil {
 		if err.Error() != constant.ErrNotFound {
-			u.log.Printf("[ERROR] repo.GetByID: %s", err.Error())
+			slog.Error("repo.GetByID", "error", err)
 			return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 		}
 		return pkg.NewResponse(http.StatusNotFound, constant.ErrNotFound, nil, nil)
@@ -198,13 +196,13 @@ func (u *transactionUsecase) Create(ctx context.Context, req *domain.CreateTrans
 
 	txDate, err := time.Parse("2006-01-02", req.TransactionDate)
 	if err != nil {
-		u.log.Printf("[ERROR] time.Parse transaction date: %s", err.Error())
+		slog.Error("time.Parse transaction date", "error", err)
 		return pkg.NewResponse(http.StatusBadRequest, "Invalid date format. Expected YYYY-MM-DD", nil, nil)
 	}
 
 	category, err := u.repo.GetCategoryByID(ctx, req.CategoryID, userID)
 	if err != nil {
-		u.log.Printf("[ERROR] repo.GetCategoryByID: %s", err.Error())
+		slog.Error("repo.GetCategoryByID", "error", err)
 		return pkg.NewResponse(http.StatusBadRequest, "Invalid category ID", nil, nil)
 	}
 
@@ -244,7 +242,7 @@ func (u *transactionUsecase) Create(ctx context.Context, req *domain.CreateTrans
 		if busErr, ok := err.(*BusinessError); ok {
 			return pkg.NewResponse(http.StatusBadRequest, busErr.Message, nil, nil)
 		}
-		u.log.Printf("[ERROR] Create transaction: %s", err.Error())
+		slog.Error("Create transaction", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -260,7 +258,7 @@ func (u *transactionUsecase) Update(ctx context.Context, req *domain.CreateTrans
 
 	txDate, err := time.Parse("2006-01-02", req.TransactionDate)
 	if err != nil {
-		u.log.Printf("[ERROR] time.Parse transaction date: %s", err.Error())
+		slog.Error("time.Parse transaction date", "error", err)
 		return pkg.NewResponse(http.StatusBadRequest, "Invalid date format. Expected YYYY-MM-DD", nil, nil)
 	}
 
@@ -325,7 +323,7 @@ func (u *transactionUsecase) Update(ctx context.Context, req *domain.CreateTrans
 		if busErr, ok := err.(*BusinessError); ok {
 			return pkg.NewResponse(http.StatusBadRequest, busErr.Message, nil, nil)
 		}
-		u.log.Printf("[ERROR] Update transaction: %s", err.Error())
+		slog.Error("Update transaction", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -376,7 +374,7 @@ func (u *transactionUsecase) Delete(ctx context.Context, id uuid.UUID) (resp pkg
 		if busErr, ok := err.(*BusinessError); ok {
 			return pkg.NewResponse(http.StatusBadRequest, busErr.Message, nil, nil)
 		}
-		u.log.Printf("[ERROR] Delete transaction: %s", err.Error())
+		slog.Error("Delete transaction", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -558,7 +556,7 @@ func (u *transactionUsecase) GetAllocation(ctx context.Context, req *domain.List
 
 	allocations, err := u.repo.ListAllocation(ctx, req)
 	if err != nil {
-		u.log.Printf("[ERROR] repo.ListAllocation: %s", err.Error())
+		slog.Error("repo.ListAllocation", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 

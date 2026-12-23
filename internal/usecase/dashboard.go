@@ -2,7 +2,7 @@ package usecase
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"net/http"
 	"time"
 
@@ -13,7 +13,6 @@ import (
 )
 
 type dashboardUsecase struct {
-	log       *log.Logger
 	transRepo domain.TransactionRepository
 	mlRepo    domain.MilestoneRepository
 	nwRepo    domain.NetworthRepository
@@ -28,13 +27,12 @@ type DashboardUsecase interface {
 }
 
 func NewDashboardUsecase(
-	log *log.Logger,
 	transRepo domain.TransactionRepository,
 	mlRepo domain.MilestoneRepository,
 	nwRepo domain.NetworthRepository,
 	userRepo domain.UserRepository,
 ) DashboardUsecase {
-	return &dashboardUsecase{log, transRepo, mlRepo, nwRepo, userRepo}
+	return &dashboardUsecase{transRepo, mlRepo, nwRepo, userRepo}
 }
 
 func (u *dashboardUsecase) GetCashflow(ctx context.Context, period string) (resp pkg.Response) {
@@ -45,7 +43,7 @@ func (u *dashboardUsecase) GetCashflow(ctx context.Context, period string) (resp
 
 	userSettings, err := u.userRepo.GetUserSettings(ctx, &userId)
 	if err != nil {
-		u.log.Printf("[ERROR] userRepo.GetUserSettings: %s", err.Error())
+		slog.Error("userRepo.GetUserSettings", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -76,7 +74,7 @@ func (u *dashboardUsecase) GetCashflow(ctx context.Context, period string) (resp
 		EndDateStr:   endDateStr,
 	})
 	if err != nil {
-		u.log.Printf("[ERROR] transRepo.GetSummary: %s", err.Error())
+		slog.Error("transRepo.GetSummary", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -107,7 +105,7 @@ func (u *dashboardUsecase) GetActiveMilestone(ctx context.Context) (resp pkg.Res
 		UserId: userId,
 	})
 	if err != nil {
-		u.log.Printf("[ERROR] mlRepo.GetCurrent: %s", err.Error())
+		slog.Error("mlRepo.GetCurrent", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -117,7 +115,7 @@ func (u *dashboardUsecase) GetActiveMilestone(ctx context.Context) (resp pkg.Res
 
 	networthData, err := u.nwRepo.GetCurrent(ctx, userId, nil)
 	if err != nil {
-		u.log.Printf("[ERROR] nwRepo.GetCurrent: %s", err.Error())
+		slog.Error("nwRepo.GetCurrent", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -146,7 +144,7 @@ func (u *dashboardUsecase) GetActiveMilestone(ctx context.Context) (resp pkg.Res
 
 		err = u.mlRepo.Update(ctx, milestoneData)
 		if err != nil {
-			u.log.Printf("[ERROR] mlRepo.Update: %s", err.Error())
+			slog.Error("mlRepo.Update", "error", err)
 			return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 		}
 	}
@@ -169,7 +167,7 @@ func (u *dashboardUsecase) GetNetworthSummary(ctx context.Context) (resp pkg.Res
 
 	networthData, err := u.nwRepo.GetCurrent(ctx, userId, cycleStartDate)
 	if err != nil {
-		u.log.Printf("[ERROR] nwRepo.GetCurrent: %s", err.Error())
+		slog.Error("nwRepo.GetCurrent", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -202,7 +200,7 @@ func (u *dashboardUsecase) GetNetworthHistory(ctx context.Context, req *domain.D
 		UserID:    userId,
 	})
 	if err != nil {
-		u.log.Printf("[ERROR] nwRepo.GetNetworthHistory: %s", err.Error())
+		slog.Error("nwRepo.GetNetworthHistory", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 

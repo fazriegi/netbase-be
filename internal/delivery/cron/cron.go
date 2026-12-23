@@ -1,7 +1,6 @@
 package cron
 
 import (
-	"log"
 	"os"
 	"time"
 
@@ -12,25 +11,25 @@ import (
 	"github.com/jmoiron/sqlx"
 )
 
-func Start(db *sqlx.DB, logger *log.Logger) func() {
+func Start(db *sqlx.DB) func() {
 	s := gocron.NewScheduler(time.Local)
 	txManager := repository.NewTransactionManager(db)
 
 	// Refresh Token
 	userRepo := repository.NewUserRepository(db)
-	userUC := usecase.NewUserUsecase(logger, userRepo, txManager)
-	RefreshTokenCleanup(s, userUC, logger)
+	userUC := usecase.NewUserUsecase(userRepo, txManager)
+	RefreshTokenCleanup(s, userUC)
 
 	// Networth
 	networthRepo := repository.NewNetworthRepository(db)
-	networthUC := usecase.NewNetworthUsecase(logger, networthRepo)
-	NetworthCalculate(s, networthUC, logger)
+	networthUC := usecase.NewNetworthUsecase(networthRepo)
+	NetworthCalculate(s, networthUC)
 
 	// Stock
 	yahooProvider := yahoo.NewYahooProvider(os.Getenv("RAPID_API_KEY"))
 	assetRepo := repository.NewAssetRepository(db)
-	assetUC := usecase.NewAssetUsecase(logger, assetRepo, yahooProvider, txManager)
-	UpdateStockPrice(s, assetUC, logger)
+	assetUC := usecase.NewAssetUsecase(assetRepo, yahooProvider, txManager)
+	UpdateStockPrice(s, assetUC)
 
 	s.StartAsync()
 

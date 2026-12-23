@@ -3,7 +3,7 @@ package usecase
 import (
 	"context"
 	"encoding/json"
-	"log"
+	"log/slog"
 	"math"
 	"net/http"
 
@@ -14,7 +14,6 @@ import (
 )
 
 type liabilityUsecase struct {
-	log  *log.Logger
 	repo domain.LiabilityRepository
 }
 
@@ -27,8 +26,8 @@ type LiabilityUsecase interface {
 	Delete(ctx context.Context, id uuid.UUID) (resp pkg.Response)
 }
 
-func NewLiabilityUsecase(log *log.Logger, repo domain.LiabilityRepository) LiabilityUsecase {
-	return &liabilityUsecase{log, repo}
+func NewLiabilityUsecase(repo domain.LiabilityRepository) LiabilityUsecase {
+	return &liabilityUsecase{repo}
 }
 
 func (u *liabilityUsecase) ListCategory(ctx context.Context) (resp pkg.Response) {
@@ -39,7 +38,7 @@ func (u *liabilityUsecase) ListCategory(ctx context.Context) (resp pkg.Response)
 
 	categories, err := u.repo.ListCategory(ctx, userId)
 	if err != nil {
-		u.log.Printf("[ERROR] repo.ListCategory: %s", err.Error())
+		slog.Error("repo.ListCategory", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -57,7 +56,7 @@ func (u *liabilityUsecase) Create(ctx context.Context, req *domain.CreateLiabili
 	if req.Details != nil {
 		b, err := json.Marshal(req.Details)
 		if err != nil {
-			u.log.Printf("[ERROR] json.Marshal req.Details: %s", err.Error())
+			slog.Error("json.Marshal req.Details", "error", err)
 			return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 		}
 		detailsDB = b
@@ -74,7 +73,7 @@ func (u *liabilityUsecase) Create(ctx context.Context, req *domain.CreateLiabili
 
 	err := u.repo.Insert(ctx, liabilityDB)
 	if err != nil {
-		u.log.Printf("[ERROR] repo.Insert: %s", err.Error())
+		slog.Error("repo.Insert", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -90,7 +89,7 @@ func (u *liabilityUsecase) List(ctx context.Context, req *domain.ListLiabilityRe
 
 	liabilities, total, err := u.repo.List(ctx, req)
 	if err != nil {
-		u.log.Printf("[ERROR] repo.List: %s", err.Error())
+		slog.Error("repo.List", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -142,7 +141,7 @@ func (u *liabilityUsecase) GetByID(ctx context.Context, id uuid.UUID) (resp pkg.
 	liability, err := u.repo.GetByID(ctx, id, userId)
 	if err != nil {
 		if err.Error() != constant.ErrNotFound {
-			u.log.Printf("[ERROR] repo.GetByID: %s", err.Error())
+			slog.Error("repo.GetByID", "error", err)
 			return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 		}
 
@@ -190,7 +189,7 @@ func (u *liabilityUsecase) Update(ctx context.Context, req *domain.CreateLiabili
 	if req.Details != nil {
 		b, err := json.Marshal(req.Details)
 		if err != nil {
-			u.log.Printf("[ERROR] json.Marshal req.Details: %s", err.Error())
+			slog.Error("json.Marshal req.Details", "error", err)
 			return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 		}
 		detailsDB = b
@@ -208,7 +207,7 @@ func (u *liabilityUsecase) Update(ctx context.Context, req *domain.CreateLiabili
 
 	err := u.repo.Update(ctx, liabilityDB)
 	if err != nil {
-		u.log.Printf("[ERROR] repo.Update: %s", err.Error())
+		slog.Error("repo.Update", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -223,7 +222,7 @@ func (u *liabilityUsecase) Delete(ctx context.Context, id uuid.UUID) (resp pkg.R
 
 	err := u.repo.Delete(ctx, id, userId)
 	if err != nil {
-		u.log.Printf("[ERROR] repo.Delete: %s", err.Error())
+		slog.Error("repo.Delete", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 

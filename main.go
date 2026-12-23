@@ -3,7 +3,7 @@ package main
 import (
 	"context"
 	"errors"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/signal"
@@ -27,7 +27,7 @@ func main() {
 func run() error {
 	err := godotenv.Load(".env")
 	if err != nil {
-		log.Println("Warning: Error loading .env file:", err)
+		slog.Warn("Failed loading .env file", "error", err)
 	}
 
 	logFilename := os.Getenv("LOG_FILE")
@@ -35,30 +35,29 @@ func run() error {
 		logFilename = "app.log"
 	}
 
-	appLogger, logOutput := logger.SetupLogger(logFilename)
-
+	logOutput := logger.SetupLogger(logFilename)
 	defer func() {
 		if err := logOutput.Close(); err != nil {
-			log.Printf("Error closing log file: %v", err)
+			slog.Error("Failed closing log file", "error", err)
 		}
 	}()
 
-	appLogger.Println("Starting application...")
+	slog.Info("Starting application...")
 
 	if err := token.InitSecretKey(); err != nil {
-		appLogger.Printf("Security configuration error: %v\n", err)
+		slog.Error("Security configuration error", "error", err)
 		return err
 	}
 
-	db, err := database.ConnectPostgres(appLogger)
+	db, err := database.ConnectPostgres()
 	if err != nil {
 		return err
 	}
 	defer db.Close()
 
-	stopCron := cron.Start(db, appLogger)
+	stopCron := cron.Start(db)
 	defer func() {
-		appLogger.Println("Stopping cron schedulers...")
+		slog.Info("Stopping cron schedulers...")
 		stopCron()
 	}()
 
@@ -67,7 +66,7 @@ func run() error {
 		port = "8080"
 	}
 
-	httpHandler := handler.New(db, appLogger)
+	httpHandler := handler.New(db)
 
 	srv := &http.Server{
 		Addr:              ":" + port,
@@ -81,7 +80,7 @@ func run() error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	appLogger.Println("Server running on port", port)
+	slog.Info("Server running...", "port", port)
 
 	errCh := make(chan error, 1)
 	go func() {
@@ -92,22 +91,22 @@ func run() error {
 
 	select {
 	case err := <-errCh:
-		appLogger.Printf("Could not start server: %v\n", err)
+		slog.Error("Could not start server", "error", err)
 		return err
 	case <-ctx.Done():
 		stop()
-		appLogger.Println("Shutdown signal received...")
+		slog.Info("Shutdown signal received...")
 	}
 
 	shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 
 	if err := srv.Shutdown(shutdownCtx); err != nil {
-		appLogger.Printf("forced shutdown due to timeout: %v", err)
+		slog.Warn("Forced shutdown due to timeout", "error", err)
 		_ = srv.Close()
 		return err
 	}
 
-	appLogger.Println("Server exited cleanly")
+	slog.Info("Server exited cleanly")
 	return nil
 }

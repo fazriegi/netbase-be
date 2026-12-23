@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/fazriegi/netbase-be/internal/delivery/http/middleware"
@@ -14,13 +14,11 @@ import (
 
 type DashboardHandler struct {
 	usecase usecase.DashboardUsecase
-	logger  *log.Logger
 }
 
-func NewDashboardHandler(mux *http.ServeMux, uc usecase.DashboardUsecase, logger *log.Logger) {
+func NewDashboardHandler(mux *http.ServeMux, uc usecase.DashboardUsecase) {
 	handler := &DashboardHandler{
 		usecase: uc,
-		logger:  logger,
 	}
 
 	mux.Handle("GET /v1/dashboard/cashflow", middleware.MiddlewareAuth(http.HandlerFunc(handler.GetCashflow)))
@@ -33,7 +31,7 @@ func (h *DashboardHandler) GetCashflow(w http.ResponseWriter, r *http.Request) {
 	var req domain.DashboardCashflowRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		h.logger.Printf("[ERROR] parsing query params: %s", err.Error())
+		slog.Error("parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}
@@ -65,7 +63,7 @@ func (h *DashboardHandler) GetNetworthHistory(w http.ResponseWriter, r *http.Req
 	var req domain.DashboardNetworthHistoryRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		h.logger.Printf("[ERROR] parsing query params: %s", err.Error())
+		slog.Error("parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}

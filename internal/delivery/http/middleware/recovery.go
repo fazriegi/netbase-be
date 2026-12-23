@@ -1,7 +1,7 @@
 package middleware
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 	"runtime/debug"
 
@@ -9,12 +9,12 @@ import (
 	"github.com/fazriegi/netbase-be/pkg/constant"
 )
 
-func Recovery(logger *log.Logger) func(http.Handler) http.Handler {
+func Recovery() func(http.Handler) http.Handler {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			defer func() {
 				if err := recover(); err != nil {
-					logger.Printf("[PANIC RECOVERED] %v\nStack trace:\n%s", err, debug.Stack())
+					slog.Error("PANIC RECOVERED", "error", err, "stack", string(debug.Stack()))
 					pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil).HTTP(w)
 				}
 			}()
