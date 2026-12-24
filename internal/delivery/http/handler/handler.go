@@ -1,9 +1,12 @@
 package handler
 
 import (
+	"context"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/fazriegi/netbase-be/internal/delivery/http/middleware"
 	"github.com/fazriegi/netbase-be/internal/infrastructure/yahoo"
@@ -54,6 +57,28 @@ func New(db *sqlx.DB) http.Handler {
 	NewTransactionHandler(mux, transactionUC)
 	NewMilestoneHandler(mux, milestoneUC)
 	NewDashboardHandler(mux, dashboardUC)
+
+	// HEALTHCHECK
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+		_, _ = w.Write([]byte(`{"status":"alive"}` + "\n"))
+	})
+
+	mux.HandleFunc("GET /readyz", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Cache-Control", "no-store")
+
+		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+		defer cancel()
+		if err := db.PingContext(ctx); err != nil {
+			slog.Warn("Readiness check failed", "error", err)
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = w.Write([]byte(`{"status":"not ready"}` + "\n"))
+			return
+		}
+		_, _ = w.Write([]byte(`{"status":"ready"}` + "\n"))
+	})
 
 	origin := strings.TrimSpace(os.Getenv("ALLOWED_ORIGIN"))
 	if origin == "" {
