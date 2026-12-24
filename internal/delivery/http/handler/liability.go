@@ -2,7 +2,7 @@ package handler
 
 import (
 	"encoding/json"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/fazriegi/netbase-be/internal/delivery/http/middleware"
@@ -16,13 +16,11 @@ import (
 
 type LiabilityHandler struct {
 	usecase usecase.LiabilityUsecase
-	logger  *log.Logger
 }
 
-func NewLiabilityHandler(mux *http.ServeMux, uc usecase.LiabilityUsecase, logger *log.Logger) {
+func NewLiabilityHandler(mux *http.ServeMux, uc usecase.LiabilityUsecase) {
 	handler := &LiabilityHandler{
 		usecase: uc,
-		logger:  logger,
 	}
 
 	mux.Handle("GET /v1/liabilities/categories", middleware.MiddlewareAuth(http.HandlerFunc(handler.ListCategory)))
@@ -70,7 +68,7 @@ func (h *LiabilityHandler) List(w http.ResponseWriter, r *http.Request) {
 	var req domain.ListLiabilityRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		h.logger.Printf("[ERROR] parsing query params: %s", err.Error())
+		slog.Error("parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}
@@ -85,7 +83,7 @@ func (h *LiabilityHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		h.logger.Printf("[ERROR] uuid.Parse - invalid UUID format: %s", err.Error())
+		slog.Error("uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -98,7 +96,7 @@ func (h *LiabilityHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		h.logger.Printf("[ERROR] uuid.Parse - invalid UUID format: %s", err.Error())
+		slog.Error("uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -136,7 +134,7 @@ func (h *LiabilityHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		h.logger.Printf("[ERROR] uuid.Parse - invalid UUID format: %s", err.Error())
+		slog.Error("uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -149,7 +147,7 @@ func (h *LiabilityHandler) validateLiabilityDetails(categoryType string, details
 
 	detailsBytes, err := json.Marshal(details)
 	if err != nil {
-		h.logger.Printf("[ERROR] json.Marshal - invalid details: %s", err.Error())
+		slog.Error("json.Marshal - invalid details", "error", err)
 		return []validator.ValidationErrResponse{{
 			Field:   "details",
 			Message: "details has an invalid format",
@@ -160,7 +158,7 @@ func (h *LiabilityHandler) validateLiabilityDetails(categoryType string, details
 	case "short_term":
 		var detail domain.ShortTermLiability
 		if err := json.Unmarshal(detailsBytes, &detail); err != nil {
-			h.logger.Printf("[ERROR] json.Unmarshal - invalid details: %s", err.Error())
+			slog.Error("json.Unmarshal - invalid details", "error", err)
 			return []validator.ValidationErrResponse{{
 				Field:   "details",
 				Message: "details has an invalid format",
@@ -170,7 +168,7 @@ func (h *LiabilityHandler) validateLiabilityDetails(categoryType string, details
 	case "long_term":
 		var detail domain.LongTermLiability
 		if err := json.Unmarshal(detailsBytes, &detail); err != nil {
-			h.logger.Printf("[ERROR] json.Unmarshal - invalid details: %s", err.Error())
+			slog.Error("json.Unmarshal - invalid details", "error", err)
 			return []validator.ValidationErrResponse{{
 				Field:   "details",
 				Message: "details has an invalid format",

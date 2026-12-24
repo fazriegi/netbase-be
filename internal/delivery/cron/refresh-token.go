@@ -2,35 +2,35 @@ package cron
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"time"
 
 	"github.com/fazriegi/netbase-be/internal/usecase"
 	"github.com/go-co-op/gocron"
 )
 
-func RefreshTokenCleanup(s *gocron.Scheduler, userUC usecase.UserUsecase, appLogger *log.Logger) {
+func RefreshTokenCleanup(s *gocron.Scheduler, userUC usecase.UserUsecase) {
 	_, err := s.Every(1).Day().At("03:00").Do(func() {
-		safeExecute(appLogger, "RefreshTokenCleanup", func() {
-			appLogger.Println("Starting expired refresh token cleanup...")
+		safeExecute("RefreshTokenCleanup", func() {
+			slog.Info("Starting expired refresh token cleanup...")
 
 			ctx, cancel := context.WithTimeout(context.Background(), 1*time.Minute)
 			defer cancel()
 
 			err := userUC.CleanupExpiredTokens(ctx)
 			if err != nil {
-				appLogger.Printf("ERROR: Failed to remove expired tokens: %v", err)
+				slog.Error("Failed to remove expired tokens", "error", err)
 				return
 			}
 
-			appLogger.Printf("SUCCESS: Expired refresh tokens cleaned up at: %s", time.Now().Format("15:04:05"))
+			slog.Info("Expired refresh tokens cleaned up")
 		})
 	})
 
 	if err != nil {
-		appLogger.Printf("ERROR: Failed to schedule RefreshTokenCleanup job: %v", err)
+		slog.Error("Failed to schedule RefreshTokenCleanup job", "error", err)
 		return
 	}
 
-	appLogger.Println("Token cleanup scheduler is active.")
+	slog.Info("Token cleanup scheduler is active.")
 }

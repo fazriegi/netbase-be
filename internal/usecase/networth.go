@@ -2,7 +2,7 @@ package usecase
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/fazriegi/netbase-be/internal/domain"
@@ -11,7 +11,6 @@ import (
 )
 
 type networthUsecase struct {
-	log  *log.Logger
 	repo domain.NetworthRepository
 }
 
@@ -20,8 +19,8 @@ type NetworthUsecase interface {
 	CalculateDailyNetworth(ctx context.Context) error
 }
 
-func NewNetworthUsecase(log *log.Logger, repo domain.NetworthRepository) NetworthUsecase {
-	return &networthUsecase{log, repo}
+func NewNetworthUsecase(repo domain.NetworthRepository) NetworthUsecase {
+	return &networthUsecase{repo}
 }
 
 func (u *networthUsecase) GetCurrent(ctx context.Context) (resp pkg.Response) {
@@ -33,7 +32,7 @@ func (u *networthUsecase) GetCurrent(ctx context.Context) (resp pkg.Response) {
 	networth, err := u.repo.GetCurrent(ctx, userId, nil)
 	if err != nil {
 		if err.Error() != constant.ErrNotFound {
-			u.log.Printf("[ERROR] repo.GetCurrent: %s", err.Error())
+			slog.Error("repo.GetCurrent", "error", err)
 			return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 		}
 

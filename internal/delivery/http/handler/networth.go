@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"log"
 	"net/http"
 
 	"github.com/fazriegi/netbase-be/internal/delivery/http/middleware"
@@ -10,13 +9,11 @@ import (
 
 type NetworthHandler struct {
 	usecase usecase.NetworthUsecase
-	logger  *log.Logger
 }
 
-func NewNetworthHandler(mux *http.ServeMux, uc usecase.NetworthUsecase, logger *log.Logger) {
+func NewNetworthHandler(mux *http.ServeMux, uc usecase.NetworthUsecase) {
 	handler := &NetworthHandler{
 		usecase: uc,
-		logger:  logger,
 	}
 
 	mux.Handle("GET /v1/net-worth/current", middleware.MiddlewareAuth(http.HandlerFunc(handler.GetCurrent)))

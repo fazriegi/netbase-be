@@ -2,41 +2,41 @@ package cron
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"time"
 
 	"github.com/fazriegi/netbase-be/internal/usecase"
 	"github.com/go-co-op/gocron"
 )
 
-func UpdateStockPrice(s *gocron.Scheduler, assetUC usecase.AssetUsecase, appLogger *log.Logger) {
+func UpdateStockPrice(s *gocron.Scheduler, assetUC usecase.AssetUsecase) {
 	_, err := s.Every(1).Day().At("17:00").Do(func() {
-		safeExecute(appLogger, "UpdateStockPrice", func() {
+		safeExecute("UpdateStockPrice", func() {
 			today := time.Now().Weekday()
 			if today == time.Saturday || today == time.Sunday {
-				appLogger.Println("Skipping scheduled stock price update: It's the weekend.")
+				slog.Info("Skipping scheduled stock price update: It's the weekend.")
 				return
 			}
 
-			appLogger.Println("Starting scheduled stock price update...")
+			slog.Info("Starting scheduled stock price update...")
 
 			ctx, cancel := context.WithTimeout(context.Background(), 1*time.Minute)
 			defer cancel()
 
 			err := assetUC.UpdateStockPrices(ctx)
 			if err != nil {
-				appLogger.Printf("ERROR: Failed to update stock prices: %v", err)
+				slog.Error("Failed to update stock prices", "error", err)
 				return
 			}
 
-			appLogger.Printf("SUCCESS: Stock prices updated at %s", time.Now().Format("2006-01-02 15:04:05"))
+			slog.Info("Stock prices updated")
 		})
 	})
 
 	if err != nil {
-		appLogger.Printf("ERROR: Failed to schedule UpdateStockPrice job: %v", err)
+		slog.Error("Failed to schedule UpdateStockPrice job", "error", err)
 		return
 	}
 
-	appLogger.Println("Stock price update scheduler is active.")
+	slog.Info("Stock price update scheduler is active.")
 }

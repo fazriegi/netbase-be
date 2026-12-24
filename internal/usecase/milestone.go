@@ -2,7 +2,7 @@ package usecase
 
 import (
 	"context"
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/fazriegi/netbase-be/internal/domain"
@@ -11,7 +11,6 @@ import (
 )
 
 type milestoneUsecase struct {
-	log       *log.Logger
 	repo      domain.MilestoneRepository
 	nwRepo    domain.NetworthRepository
 	txManager domain.TransactionManager
@@ -21,12 +20,12 @@ type MilestoneUsecase interface {
 	Create(ctx context.Context, req *domain.CreateMilestoneRequest) (resp pkg.Response)
 }
 
-func NewMilestoneUsecase(log *log.Logger, repo domain.MilestoneRepository, nwRepo domain.NetworthRepository, txManager ...domain.TransactionManager) MilestoneUsecase {
+func NewMilestoneUsecase(repo domain.MilestoneRepository, nwRepo domain.NetworthRepository, txManager ...domain.TransactionManager) MilestoneUsecase {
 	var tx domain.TransactionManager
 	if len(txManager) > 0 {
 		tx = txManager[0]
 	}
-	return &milestoneUsecase{log, repo, nwRepo, tx}
+	return &milestoneUsecase{repo, nwRepo, tx}
 }
 
 func (u *milestoneUsecase) Create(ctx context.Context, req *domain.CreateMilestoneRequest) (resp pkg.Response) {
@@ -37,7 +36,7 @@ func (u *milestoneUsecase) Create(ctx context.Context, req *domain.CreateMilesto
 
 	networth, err := u.nwRepo.GetCurrent(ctx, userId, nil)
 	if err != nil {
-		u.log.Printf("[ERROR] nwRepo.GetCurrent: %s", err.Error())
+		slog.Error("nwRepo.GetCurrent", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -53,13 +52,13 @@ func (u *milestoneUsecase) Create(ctx context.Context, req *domain.CreateMilesto
 			Title:  req.Title,
 		})
 		if err != nil {
-			u.log.Printf("[ERROR] repo.GetCurrent: %s", err.Error())
+			slog.Error("repo.GetCurrent", "error", err)
 			return err
 		}
 
 		if milestoneData != nil {
 			if err := u.repo.Delete(txCtx, milestoneData.ID, userId); err != nil {
-				u.log.Printf("[ERROR] repo.Delete: %s", err.Error())
+				slog.Error("repo.Delete", "error", err)
 				return err
 			}
 		}
@@ -73,7 +72,7 @@ func (u *milestoneUsecase) Create(ctx context.Context, req *domain.CreateMilesto
 		}
 
 		if err := u.repo.Insert(txCtx, milestoneDB); err != nil {
-			u.log.Printf("[ERROR] repo.Insert: %s", err.Error())
+			slog.Error("repo.Insert", "error", err)
 			return err
 		}
 		return nil

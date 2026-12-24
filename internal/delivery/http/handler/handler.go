@@ -1,7 +1,6 @@
 package handler
 
 import (
-	"log"
 	"net/http"
 	"os"
 	"strings"
@@ -15,46 +14,46 @@ import (
 	"github.com/rs/cors"
 )
 
-func New(db *sqlx.DB, logger *log.Logger) http.Handler {
+func New(db *sqlx.DB) http.Handler {
 	txManager := repository.NewTransactionManager(db)
 
 	// USER
 	userRepo := repository.NewUserRepository(db)
-	authUC := usecase.NewUserUsecase(logger, userRepo, txManager)
+	authUC := usecase.NewUserUsecase(userRepo, txManager)
 
 	// ASSET
 	yahooProvider := yahoo.NewYahooProvider(os.Getenv("RAPID_API_KEY"))
 	assetRepo := repository.NewAssetRepository(db)
-	assetUC := usecase.NewAssetUsecase(logger, assetRepo, yahooProvider, txManager)
+	assetUC := usecase.NewAssetUsecase(assetRepo, yahooProvider, txManager)
 
 	// LIABILITY
 	liabilityRepo := repository.NewLiabilityRepository(db)
-	liabilityUC := usecase.NewLiabilityUsecase(logger, liabilityRepo)
+	liabilityUC := usecase.NewLiabilityUsecase(liabilityRepo)
 
 	// NETWORTH
 	networthRepo := repository.NewNetworthRepository(db)
-	networthUC := usecase.NewNetworthUsecase(logger, networthRepo)
+	networthUC := usecase.NewNetworthUsecase(networthRepo)
 
 	// TRANSACTION
 	transactionRepo := repository.NewTransactionRepository(db)
-	transactionUC := usecase.NewTransactionUsecase(logger, transactionRepo, txManager, assetRepo, liabilityRepo)
+	transactionUC := usecase.NewTransactionUsecase(transactionRepo, txManager, assetRepo, liabilityRepo)
 
 	// MILESTONE
 	milestoneRepo := repository.NewMilestoneRepository(db)
-	milestoneUC := usecase.NewMilestoneUsecase(logger, milestoneRepo, networthRepo, txManager)
+	milestoneUC := usecase.NewMilestoneUsecase(milestoneRepo, networthRepo, txManager)
 
 	// DASHBOARD
-	dashboardUC := usecase.NewDashboardUsecase(logger, transactionRepo, milestoneRepo, networthRepo, userRepo)
+	dashboardUC := usecase.NewDashboardUsecase(transactionRepo, milestoneRepo, networthRepo, userRepo)
 
 	mux := http.NewServeMux()
 
-	NewUserHandler(mux, authUC, logger)
-	NewAssetHandler(mux, assetUC, logger)
-	NewLiabilityHandler(mux, liabilityUC, logger)
-	NewNetworthHandler(mux, networthUC, logger)
-	NewTransactionHandler(mux, transactionUC, logger)
-	NewMilestoneHandler(mux, milestoneUC, logger)
-	NewDashboardHandler(mux, dashboardUC, logger)
+	NewUserHandler(mux, authUC)
+	NewAssetHandler(mux, assetUC)
+	NewLiabilityHandler(mux, liabilityUC)
+	NewNetworthHandler(mux, networthUC)
+	NewTransactionHandler(mux, transactionUC)
+	NewMilestoneHandler(mux, milestoneUC)
+	NewDashboardHandler(mux, dashboardUC)
 
 	origin := strings.TrimSpace(os.Getenv("ALLOWED_ORIGIN"))
 	if origin == "" {
@@ -81,7 +80,7 @@ func New(db *sqlx.DB, logger *log.Logger) http.Handler {
 		AllowCredentials: allowCredentials,
 	})
 
-	recovery := middleware.Recovery(logger)
+	recovery := middleware.Recovery()
 	security := middleware.RequestSecurity(allowedOrigins)
 	return recovery(c.Handler(security(mux)))
 }

@@ -1,7 +1,7 @@
 package handler
 
 import (
-	"log"
+	"log/slog"
 	"net/http"
 
 	"github.com/fazriegi/netbase-be/internal/delivery/http/middleware"
@@ -15,13 +15,11 @@ import (
 
 type AssetHandler struct {
 	usecase usecase.AssetUsecase
-	logger  *log.Logger
 }
 
-func NewAssetHandler(mux *http.ServeMux, uc usecase.AssetUsecase, logger *log.Logger) {
+func NewAssetHandler(mux *http.ServeMux, uc usecase.AssetUsecase) {
 	handler := &AssetHandler{
 		usecase: uc,
-		logger:  logger,
 	}
 
 	mux.Handle("GET /v1/assets", middleware.MiddlewareAuth(http.HandlerFunc(handler.ListAsset)))
@@ -36,7 +34,7 @@ func (h *AssetHandler) ListAsset(w http.ResponseWriter, r *http.Request) {
 	var req domain.ListAssetRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		h.logger.Printf("[ERROR] parsing query params: %s", err.Error())
+		slog.Error("parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}
@@ -56,7 +54,7 @@ func (h *AssetHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		h.logger.Printf("[ERROR] uuid.Parse - invalid UUID format: %s", err.Error())
+		slog.Error("uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -69,7 +67,7 @@ func (h *AssetHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		h.logger.Printf("[ERROR] uuid.Parse - invalid UUID format: %s", err.Error())
+		slog.Error("uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -104,7 +102,7 @@ func (h *AssetHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		h.logger.Printf("[ERROR] uuid.Parse - invalid UUID format: %s", err.Error())
+		slog.Error("uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}

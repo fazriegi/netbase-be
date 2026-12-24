@@ -2,13 +2,15 @@ package logger
 
 import (
 	"io"
-	"log"
+	"log/slog"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"gopkg.in/natefinch/lumberjack.v2"
 )
 
-func SetupLogger(filename string) (*log.Logger, io.WriteCloser) {
+func SetupLogger(filename string) io.WriteCloser {
 	logRotator := &lumberjack.Logger{
 		Filename:   filename,
 		MaxSize:    10,
@@ -20,7 +22,26 @@ func SetupLogger(filename string) (*log.Logger, io.WriteCloser) {
 
 	multiWriter := io.MultiWriter(os.Stdout, logRotator)
 
-	logger := log.New(multiWriter, "["+os.Getenv("NAME")+"] ", log.LstdFlags|log.Lshortfile)
+	wd, _ := os.Getwd()
 
-	return logger, logRotator
+	logger := slog.New(slog.NewJSONHandler(multiWriter, &slog.HandlerOptions{
+		AddSource: true,
+		ReplaceAttr: func(groups []string, a slog.Attr) slog.Attr {
+			if a.Key == slog.SourceKey {
+				if src, ok := a.Value.Any().(*slog.Source); ok && src != nil {
+					if wd != "" {
+						if rel, err := filepath.Rel(wd, src.File); err == nil && !strings.HasPrefix(rel, "..") {
+							src.File = filepath.ToSlash(rel)
+							return a
+						}
+					}
+					src.File = filepath.Base(src.File)
+				}
+			}
+			return a
+		},
+	}))
+	slog.SetDefault(logger)
+
+	return logRotator
 }
