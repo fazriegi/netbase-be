@@ -32,7 +32,7 @@ func (u *networthUsecase) GetCurrent(ctx context.Context) (resp pkg.Response) {
 	networth, err := u.repo.GetCurrent(ctx, userId, nil)
 	if err != nil {
 		if err.Error() != constant.ErrNotFound {
-			slog.Error("repo.GetCurrent", "error", err)
+			slog.ErrorContext(ctx, "repo.GetCurrent", "error", err)
 			return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 		}
 

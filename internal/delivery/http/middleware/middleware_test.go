@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/fazriegi/netbase-be/pkg"
+	"github.com/fazriegi/netbase-be/pkg/logger"
 	"github.com/fazriegi/netbase-be/pkg/token"
 	"github.com/google/uuid"
 )
@@ -484,7 +485,7 @@ func TestLoggingMiddleware(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			var buf bytes.Buffer
-			slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+			slog.SetDefault(slog.New(&logger.ContextHandler{Handler: slog.NewJSONHandler(&buf, nil)}))
 
 			inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if tc.handlerStatus == 0 {

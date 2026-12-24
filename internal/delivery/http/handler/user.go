@@ -119,7 +119,7 @@ func (h *UserHandler) Login(w http.ResponseWriter, r *http.Request) {
 	if response.Data != nil {
 		data, ok := response.Data.(map[string]any)
 		if !ok {
-			slog.Error("failed to convert data")
+			slog.ErrorContext(r.Context(), "failed to convert data")
 			pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil).HTTP(w)
 
 			return
@@ -150,7 +150,7 @@ func (h *UserHandler) RefreshToken(w http.ResponseWriter, r *http.Request) {
 	if response.Data != nil {
 		data, ok := response.Data.(map[string]any)
 		if !ok {
-			slog.Error("failed to convert data")
+			slog.ErrorContext(r.Context(), "failed to convert data")
 			pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil).HTTP(w)
 
 			return

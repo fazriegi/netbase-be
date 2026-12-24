@@ -221,10 +221,7 @@ func LoggingMiddleware(next http.Handler) http.Handler {
 			level = slog.LevelWarn
 		}
 
-		reqID, _ := pkg.RequestIDFromContext(r.Context())
-
 		slog.Log(r.Context(), level, "http request",
-			"request_id", reqID,
 			"method", r.Method,
 			"path", r.URL.Path,
 			"status", rec.statusCode,

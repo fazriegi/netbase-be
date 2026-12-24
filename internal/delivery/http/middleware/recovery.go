@@ -14,7 +14,7 @@ func Recovery() func(http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			defer func() {
 				if err := recover(); err != nil {
-					slog.Error("PANIC RECOVERED", "error", err, "stack", string(debug.Stack()))
+					slog.ErrorContext(r.Context(), "PANIC RECOVERED", "error", err, "stack", string(debug.Stack()))
 					pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil).HTTP(w)
 				}
 			}()

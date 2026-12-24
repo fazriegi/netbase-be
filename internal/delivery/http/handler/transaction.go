@@ -39,7 +39,7 @@ func (h *TransactionHandler) List(w http.ResponseWriter, r *http.Request) {
 	var req domain.ListTransactionRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		slog.Error("parsing query params", "error", err)
+		slog.ErrorContext(r.Context(), "parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}
@@ -51,7 +51,7 @@ func (h *TransactionHandler) GetSummary(w http.ResponseWriter, r *http.Request) 
 	var req domain.ListTransactionRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		slog.Error("parsing query params", "error", err)
+		slog.ErrorContext(r.Context(), "parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}
@@ -63,7 +63,7 @@ func (h *TransactionHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		slog.Error("uuid.Parse - invalid UUID format", "error", err)
+		slog.ErrorContext(r.Context(), "uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -94,7 +94,7 @@ func (h *TransactionHandler) Update(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		slog.Error("uuid.Parse - invalid UUID format", "error", err)
+		slog.ErrorContext(r.Context(), "uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -121,7 +121,7 @@ func (h *TransactionHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		slog.Error("uuid.Parse - invalid UUID format", "error", err)
+		slog.ErrorContext(r.Context(), "uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -133,7 +133,7 @@ func (h *TransactionHandler) ListCategory(w http.ResponseWriter, r *http.Request
 	var req domain.ListCategoryRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		slog.Error("parsing query params", "error", err)
+		slog.ErrorContext(r.Context(), "parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}
@@ -164,7 +164,7 @@ func (h *TransactionHandler) DeleteCategory(w http.ResponseWriter, r *http.Reque
 	id := r.PathValue("id")
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		slog.Error("uuid.Parse - invalid UUID format", "error", err)
+		slog.ErrorContext(r.Context(), "uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -176,7 +176,7 @@ func (h *TransactionHandler) GetAllocation(w http.ResponseWriter, r *http.Reques
 	var req domain.ListTransactionRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		slog.Error("parsing query params", "error", err)
+		slog.ErrorContext(r.Context(), "parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}

@@ -36,7 +36,7 @@ func (u *milestoneUsecase) Create(ctx context.Context, req *domain.CreateMilesto
 
 	networth, err := u.nwRepo.GetCurrent(ctx, userId, nil)
 	if err != nil {
-		slog.Error("nwRepo.GetCurrent", "error", err)
+		slog.ErrorContext(ctx, "nwRepo.GetCurrent", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -52,13 +52,13 @@ func (u *milestoneUsecase) Create(ctx context.Context, req *domain.CreateMilesto
 			Title:  req.Title,
 		})
 		if err != nil {
-			slog.Error("repo.GetCurrent", "error", err)
+			slog.ErrorContext(ctx, "repo.GetCurrent", "error", err)
 			return err
 		}
 
 		if milestoneData != nil {
 			if err := u.repo.Delete(txCtx, milestoneData.ID, userId); err != nil {
-				slog.Error("repo.Delete", "error", err)
+				slog.ErrorContext(ctx, "repo.Delete", "error", err)
 				return err
 			}
 		}
@@ -72,7 +72,7 @@ func (u *milestoneUsecase) Create(ctx context.Context, req *domain.CreateMilesto
 		}
 
 		if err := u.repo.Insert(txCtx, milestoneDB); err != nil {
-			slog.Error("repo.Insert", "error", err)
+			slog.ErrorContext(ctx, "repo.Insert", "error", err)
 			return err
 		}
 		return nil

@@ -31,7 +31,7 @@ func (h *DashboardHandler) GetCashflow(w http.ResponseWriter, r *http.Request) {
 	var req domain.DashboardCashflowRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		slog.Error("parsing query params", "error", err)
+		slog.ErrorContext(r.Context(), "parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}
@@ -63,7 +63,7 @@ func (h *DashboardHandler) GetNetworthHistory(w http.ResponseWriter, r *http.Req
 	var req domain.DashboardNetworthHistoryRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		slog.Error("parsing query params", "error", err)
+		slog.ErrorContext(r.Context(), "parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}

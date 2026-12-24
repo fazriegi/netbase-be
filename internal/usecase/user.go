@@ -37,7 +37,7 @@ func NewUserUsecase(repo domain.UserRepository, tx domain.TransactionManager) Us
 func (uc *userUsecase) Register(ctx context.Context, req *domain.RegisterRequest) pkg.Response {
 	existingUser, err := uc.repo.GetByUsername(ctx, req.Username)
 	if err != nil && err.Error() != constant.ErrUserNotFound {
-		slog.Error("repo.GetByUsername", "error", err)
+		slog.ErrorContext(ctx, "repo.GetByUsername", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -47,7 +47,7 @@ func (uc *userUsecase) Register(ctx context.Context, req *domain.RegisterRequest
 
 	hash, err := password.Hash(req.Password)
 	if err != nil {
-		slog.Error("password.Hash", "error", err)
+		slog.ErrorContext(ctx, "password.Hash", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -73,7 +73,7 @@ func (uc *userUsecase) Register(ctx context.Context, req *domain.RegisterRequest
 		return nil
 	})
 	if err != nil {
-		slog.Error("Register transaction failed", "error", err)
+		slog.ErrorContext(ctx, "Register transaction failed", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -84,7 +84,7 @@ func (uc *userUsecase) Login(ctx context.Context, req *domain.LoginRequest) (res
 	user, err := uc.repo.GetByUsername(ctx, req.Username)
 	if err != nil {
 		password.DummyCheck(req.Password)
-		slog.Error("repo.GetByUsername", "error", err)
+		slog.ErrorContext(ctx, "repo.GetByUsername", "error", err)
 		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrInvalidCreds, nil, nil)
 	}
 
@@ -94,13 +94,13 @@ func (uc *userUsecase) Login(ctx context.Context, req *domain.LoginRequest) (res
 
 	accessToken, err := token.GenerateAccessToken(user.ID.String())
 	if err != nil {
-		slog.Error("token.GenerateAccessToken", "error", err)
+		slog.ErrorContext(ctx, "token.GenerateAccessToken", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
 	refreshToken, err := token.GenerateRefreshToken(user.ID.String())
 	if err != nil {
-		slog.Error("token.GenerateRefreshToken", "error", err)
+		slog.ErrorContext(ctx, "token.GenerateRefreshToken", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -114,7 +114,7 @@ func (uc *userUsecase) Login(ctx context.Context, req *domain.LoginRequest) (res
 		})
 	})
 	if err != nil {
-		slog.Error("InsertRefreshToken transaction failed", "error", err)
+		slog.ErrorContext(ctx, "InsertRefreshToken transaction failed", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -128,20 +128,20 @@ func (uc *userUsecase) Login(ctx context.Context, req *domain.LoginRequest) (res
 func (uc *userUsecase) RefreshToken(ctx context.Context, refreshToken, remoteAddr string) (resp pkg.Response) {
 	claims, err := token.ValidateRefreshToken(refreshToken)
 	if err != nil {
-		slog.Error("token.ValidateRefreshToken", "error", err)
+		slog.ErrorContext(ctx, "token.ValidateRefreshToken", "error", err)
 		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrInvalidToken, nil, nil)
 	}
 
 	parsedUserID, err := uuid.Parse(claims.UserID)
 	if err != nil {
-		slog.Error("uuid.Parse - invalid UUID format in claims", "error", err)
+		slog.ErrorContext(ctx, "uuid.Parse - invalid UUID format in claims", "error", err)
 		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrInvalidToken, nil, nil)
 	}
 
 	tokenExp, err := uc.repo.CheckRefreshToken(ctx, parsedUserID, refreshToken)
 	if err != nil {
 		if err.Error() != constant.ErrNotFound {
-			slog.Error("repo.CheckRefreshToken", "error", err)
+			slog.ErrorContext(ctx, "repo.CheckRefreshToken", "error", err)
 		}
 
 		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrInvalidToken, nil, nil)
@@ -173,14 +173,14 @@ func (uc *userUsecase) RefreshToken(ctx context.Context, refreshToken, remoteAdd
 			return nil
 		})
 		if err != nil {
-			slog.Error("RefreshToken transaction failed", "error", err)
+			slog.ErrorContext(ctx, "RefreshToken transaction failed", "error", err)
 			return pkg.NewResponse(http.StatusUnauthorized, constant.ErrInvalidToken, nil, nil)
 		}
 	}
 
 	newAccessToken, err := token.GenerateAccessToken(claims.UserID)
 	if err != nil {
-		slog.Error("token.GenerateAccessToken", "error", err)
+		slog.ErrorContext(ctx, "token.GenerateAccessToken", "error", err)
 		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrInvalidToken, nil, nil)
 	}
 
@@ -199,7 +199,7 @@ func (uc *userUsecase) Profile(ctx context.Context, accessToken string) (resp pk
 	user, err := uc.repo.GetByID(ctx, userId)
 	if err != nil {
 		if err.Error() != constant.ErrUserNotFound {
-			slog.Error("repo.GetByID", "error", err)
+			slog.ErrorContext(ctx, "repo.GetByID", "error", err)
 			return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 		}
 
@@ -223,19 +223,19 @@ func (uc *userUsecase) Logout(ctx context.Context, accessToken, refreshToken str
 		claims, err = token.ValidateRefreshToken(refreshToken)
 	}
 	if err != nil || claims == nil {
-		slog.Error("token validation during logout", "error", err)
+		slog.ErrorContext(ctx, "token validation during logout", "error", err)
 		return pkg.NewResponse(http.StatusOK, "Success", nil, nil)
 	}
 
 	parsedUserID, err := uuid.Parse(claims.UserID)
 	if err != nil {
-		slog.Error("uuid.Parse - invalid UUID format in claims", "error", err)
+		slog.ErrorContext(ctx, "uuid.Parse - invalid UUID format in claims", "error", err)
 		return pkg.NewResponse(http.StatusOK, "Success", nil, nil)
 	}
 
 	_ = uc.tx.WithTransaction(ctx, func(txCtx context.Context) error {
 		if err := uc.repo.RevokeRefreshToken(txCtx, parsedUserID, refreshToken); err != nil {
-			slog.Error("repo.RevokeRefreshToken", "error", err)
+			slog.ErrorContext(ctx, "repo.RevokeRefreshToken", "error", err)
 			return err
 		}
 		return nil
@@ -257,7 +257,7 @@ func (uc *userUsecase) GetSettings(ctx context.Context) (resp pkg.Response) {
 	userSettings, err := uc.repo.GetUserSettings(ctx, &userId)
 	if err != nil {
 		if err.Error() != constant.ErrUserNotFound {
-			slog.Error("repo.GetUserSettings", "error", err)
+			slog.ErrorContext(ctx, "repo.GetUserSettings", "error", err)
 			return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 		}
 
@@ -283,7 +283,7 @@ func (uc *userUsecase) UpdateSettings(ctx context.Context, req *domain.UserSetti
 	})
 
 	if err != nil {
-		slog.Error("UpdateUserSettings transaction failed", "error", err)
+		slog.ErrorContext(ctx, "UpdateUserSettings transaction failed", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
