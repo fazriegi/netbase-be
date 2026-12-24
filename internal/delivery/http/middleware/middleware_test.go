@@ -2,10 +2,13 @@ package middleware
 
 import (
 	"bytes"
+	"encoding/json"
 	"errors"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -328,4 +331,216 @@ func TestMiddlewareAuth(t *testing.T) {
 			t.Fatalf("expected user_id %s, got %s", wantUserID, gotUserID)
 		}
 	})
+}
+
+func TestRequestIDMiddleware(t *testing.T) {
+	tests := []struct {
+		name            string
+		incomingID      string
+		expectPreserved bool
+	}{
+		{
+			name:            "generates UUID when header is missing",
+			incomingID:      "",
+			expectPreserved: false,
+		},
+		{
+			name:            "reuses valid incoming X-Request-ID",
+			incomingID:      "client-trace-12345",
+			expectPreserved: true,
+		},
+		{
+			name:            "replaces oversized X-Request-ID over 64 chars",
+			incomingID:      strings.Repeat("a", 65),
+			expectPreserved: false,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var gotCtxID string
+			var gotOK bool
+
+			handler := RequestIDMiddleware(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotCtxID, gotOK = pkg.RequestIDFromContext(r.Context())
+				w.WriteHeader(http.StatusOK)
+			}))
+
+			req := httptest.NewRequest(http.MethodGet, "/v1/profile", nil)
+			if tc.incomingID != "" {
+				req.Header.Set("X-Request-ID", tc.incomingID)
+			}
+
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+
+			headerID := w.Header().Get("X-Request-ID")
+			if headerID == "" {
+				t.Fatal("expected non-empty X-Request-ID response header")
+			}
+			if !gotOK || gotCtxID != headerID {
+				t.Fatalf("expected context request_id %q, got %q (ok=%v)", headerID, gotCtxID, gotOK)
+			}
+
+			if tc.expectPreserved {
+				if headerID != tc.incomingID {
+					t.Fatalf("expected incoming ID %q to be preserved, got %q", tc.incomingID, headerID)
+				}
+			} else {
+				if tc.incomingID != "" && headerID == tc.incomingID {
+					t.Fatal("expected oversized incoming ID to be replaced")
+				}
+				if _, err := uuid.Parse(headerID); err != nil {
+					t.Fatalf("expected generated ID to be valid UUID, got %q: %v", headerID, err)
+				}
+			}
+		})
+	}
+}
+
+func TestLoggingMiddleware(t *testing.T) {
+	origLogger := slog.Default()
+	t.Cleanup(func() {
+		slog.SetDefault(origLogger)
+	})
+
+	tests := []struct {
+		name          string
+		method        string
+		path          string
+		handlerStatus int // 0 means write body without calling WriteHeader
+		expectLogged  bool
+		expectLevel   string
+		expectStatus  int
+	}{
+		{
+			name:          "logs 200 API request as INFO",
+			method:        http.MethodGet,
+			path:          "/v1/assets",
+			handlerStatus: http.StatusOK,
+			expectLogged:  true,
+			expectLevel:   "INFO",
+			expectStatus:  http.StatusOK,
+		},
+		{
+			name:          "defaults status to 200 when WriteHeader is not called",
+			method:        http.MethodGet,
+			path:          "/v1/assets",
+			handlerStatus: 0,
+			expectLogged:  true,
+			expectLevel:   "INFO",
+			expectStatus:  http.StatusOK,
+		},
+		{
+			name:          "logs 404 API request as WARN",
+			method:        http.MethodGet,
+			path:          "/v1/unknown",
+			handlerStatus: http.StatusNotFound,
+			expectLogged:  true,
+			expectLevel:   "WARN",
+			expectStatus:  http.StatusNotFound,
+		},
+		{
+			name:          "logs 500 API request as ERROR",
+			method:        http.MethodPost,
+			path:          "/v1/transactions",
+			handlerStatus: http.StatusInternalServerError,
+			expectLogged:  true,
+			expectLevel:   "ERROR",
+			expectStatus:  http.StatusInternalServerError,
+		},
+		{
+			name:          "skips successful healthz",
+			method:        http.MethodGet,
+			path:          "/healthz",
+			handlerStatus: http.StatusOK,
+			expectLogged:  false,
+		},
+		{
+			name:          "skips successful readyz",
+			method:        http.MethodGet,
+			path:          "/readyz",
+			handlerStatus: http.StatusOK,
+			expectLogged:  false,
+		},
+		{
+			name:          "skips successful OPTIONS preflight",
+			method:        http.MethodOptions,
+			path:          "/v1/login",
+			handlerStatus: http.StatusNoContent,
+			expectLogged:  false,
+		},
+		{
+			name:          "logs failing readyz 503 as ERROR",
+			method:        http.MethodGet,
+			path:          "/readyz",
+			handlerStatus: http.StatusServiceUnavailable,
+			expectLogged:  true,
+			expectLevel:   "ERROR",
+			expectStatus:  http.StatusServiceUnavailable,
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+
+			inner := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if tc.handlerStatus == 0 {
+					_, _ = w.Write([]byte(`{"ok":true}`))
+					return
+				}
+				w.WriteHeader(tc.handlerStatus)
+			})
+
+			handler := RequestIDMiddleware(LoggingMiddleware(inner))
+
+			req := httptest.NewRequest(tc.method, tc.path, nil)
+			req.RemoteAddr = "192.0.2.50:1234"
+			w := httptest.NewRecorder()
+			handler.ServeHTTP(w, req)
+
+			output := strings.TrimSpace(buf.String())
+			if !tc.expectLogged {
+				if output != "" {
+					t.Fatalf("expected no log output, got: %s", output)
+				}
+				return
+			}
+
+			if output == "" {
+				t.Fatal("expected structured JSON log output, got empty string")
+			}
+
+			var entry struct {
+				Level     string `json:"level"`
+				Msg       string `json:"msg"`
+				RequestID string `json:"request_id"`
+				Method    string `json:"method"`
+				Path      string `json:"path"`
+				Status    int    `json:"status"`
+				IP        string `json:"ip"`
+			}
+			if err := json.Unmarshal([]byte(output), &entry); err != nil {
+				t.Fatalf("failed to parse JSON log %q: %v", output, err)
+			}
+
+			if entry.Level != tc.expectLevel {
+				t.Fatalf("expected level %s, got %s", tc.expectLevel, entry.Level)
+			}
+			if entry.Method != tc.method || entry.Path != tc.path {
+				t.Fatalf("expected %s %s, got %s %s", tc.method, tc.path, entry.Method, entry.Path)
+			}
+			if entry.Status != tc.expectStatus {
+				t.Fatalf("expected status %d, got %d", tc.expectStatus, entry.Status)
+			}
+			if entry.RequestID == "" || entry.RequestID != w.Header().Get("X-Request-ID") {
+				t.Fatalf("expected log request_id %q to match header %q", entry.RequestID, w.Header().Get("X-Request-ID"))
+			}
+			if entry.IP != "192.0.2.50" {
+				t.Fatalf("expected IP 192.0.2.50, got %q", entry.IP)
+			}
+		})
+	}
 }

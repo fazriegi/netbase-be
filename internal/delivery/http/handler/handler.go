@@ -12,6 +12,7 @@ import (
 	"github.com/fazriegi/netbase-be/internal/infrastructure/yahoo"
 	"github.com/fazriegi/netbase-be/internal/repository"
 	"github.com/fazriegi/netbase-be/internal/usecase"
+	"github.com/fazriegi/netbase-be/pkg"
 	"github.com/jmoiron/sqlx"
 
 	"github.com/rs/cors"
@@ -69,10 +70,13 @@ func New(db *sqlx.DB) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 
+		requestID, _ := pkg.RequestIDFromContext(r.Context())
+
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
+
 		if err := db.PingContext(ctx); err != nil {
-			slog.Warn("Readiness check failed", "error", err)
+			slog.Warn("Readiness check failed", "error", err, "request_id", requestID)
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte(`{"status":"not ready"}` + "\n"))
 			return
@@ -100,12 +104,13 @@ func New(db *sqlx.DB) http.Handler {
 
 	c := cors.New(cors.Options{
 		AllowedOrigins:   allowedOrigins,
-		AllowedMethods:   []string{"POST", "GET", "OPTIONS", "PUT", "DELETE"},
+		AllowedMethods:   []string{"POST", "GET", "OPTIONS", "PUT", "DELETE", "PATCH"},
 		AllowedHeaders:   []string{"Content-Type", "Authorization", "X-Requested-With"},
 		AllowCredentials: allowCredentials,
+		ExposedHeaders:   []string{"Retry-After", "X-Request-ID"},
 	})
 
 	recovery := middleware.Recovery()
 	security := middleware.RequestSecurity(allowedOrigins)
-	return recovery(c.Handler(security(mux)))
+	return middleware.RequestIDMiddleware(middleware.LoggingMiddleware(recovery(c.Handler(security(mux)))))
 }

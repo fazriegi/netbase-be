@@ -3,6 +3,7 @@ package middleware
 import (
 	"errors"
 	"io"
+	"log/slog"
 	"math"
 	"mime"
 	"net/http"
@@ -171,4 +172,64 @@ func RateLimitAuth(maxRequests int, window time.Duration, next http.HandlerFunc)
 		mu.Unlock()
 		next(w, r)
 	}
+}
+
+func RequestIDMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requestID := r.Header.Get("X-Request-ID")
+		if requestID == "" || len(requestID) > 64 {
+			requestID = uuid.New().String()
+		}
+
+		r = r.WithContext(pkg.WithRequestID(r.Context(), requestID))
+		w.Header().Set("X-Request-ID", requestID)
+		next.ServeHTTP(w, r)
+	})
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	statusCode int
+}
+
+func (r *statusRecorder) WriteHeader(statusCode int) {
+	r.statusCode = statusCode
+	r.ResponseWriter.WriteHeader(statusCode)
+}
+
+func LoggingMiddleware(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		start := time.Now()
+		rec := &statusRecorder{
+			ResponseWriter: w,
+			statusCode:     http.StatusOK,
+		}
+
+		next.ServeHTTP(rec, r)
+
+		if rec.statusCode < http.StatusBadRequest {
+			if r.URL.Path == "/healthz" || r.URL.Path == "/readyz" || r.Method == http.MethodOptions {
+				return
+			}
+		}
+
+		level := slog.LevelInfo
+		switch {
+		case rec.statusCode >= http.StatusInternalServerError:
+			level = slog.LevelError
+		case rec.statusCode >= http.StatusBadRequest:
+			level = slog.LevelWarn
+		}
+
+		reqID, _ := pkg.RequestIDFromContext(r.Context())
+
+		slog.Log(r.Context(), level, "http request",
+			"request_id", reqID,
+			"method", r.Method,
+			"path", r.URL.Path,
+			"status", rec.statusCode,
+			"duration_ms", time.Since(start).Milliseconds(),
+			"ip", pkg.ExtractClientIP(r.RemoteAddr),
+		)
+	})
 }
