@@ -34,7 +34,7 @@ func (h *AssetHandler) ListAsset(w http.ResponseWriter, r *http.Request) {
 	var req domain.ListAssetRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		slog.Error("parsing query params", "error", err)
+		slog.ErrorContext(r.Context(), "parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}
@@ -54,7 +54,7 @@ func (h *AssetHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		slog.Error("uuid.Parse - invalid UUID format", "error", err)
+		slog.ErrorContext(r.Context(), "uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -67,7 +67,7 @@ func (h *AssetHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		slog.Error("uuid.Parse - invalid UUID format", "error", err)
+		slog.ErrorContext(r.Context(), "uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -102,7 +102,7 @@ func (h *AssetHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		slog.Error("uuid.Parse - invalid UUID format", "error", err)
+		slog.ErrorContext(r.Context(), "uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}

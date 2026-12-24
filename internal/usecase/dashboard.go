@@ -43,7 +43,7 @@ func (u *dashboardUsecase) GetCashflow(ctx context.Context, period string) (resp
 
 	userSettings, err := u.userRepo.GetUserSettings(ctx, &userId)
 	if err != nil {
-		slog.Error("userRepo.GetUserSettings", "error", err)
+		slog.ErrorContext(ctx, "userRepo.GetUserSettings", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -74,7 +74,7 @@ func (u *dashboardUsecase) GetCashflow(ctx context.Context, period string) (resp
 		EndDateStr:   endDateStr,
 	})
 	if err != nil {
-		slog.Error("transRepo.GetSummary", "error", err)
+		slog.ErrorContext(ctx, "transRepo.GetSummary", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -105,7 +105,7 @@ func (u *dashboardUsecase) GetActiveMilestone(ctx context.Context) (resp pkg.Res
 		UserId: userId,
 	})
 	if err != nil {
-		slog.Error("mlRepo.GetCurrent", "error", err)
+		slog.ErrorContext(ctx, "mlRepo.GetCurrent", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -115,7 +115,7 @@ func (u *dashboardUsecase) GetActiveMilestone(ctx context.Context) (resp pkg.Res
 
 	networthData, err := u.nwRepo.GetCurrent(ctx, userId, nil)
 	if err != nil {
-		slog.Error("nwRepo.GetCurrent", "error", err)
+		slog.ErrorContext(ctx, "nwRepo.GetCurrent", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -144,7 +144,7 @@ func (u *dashboardUsecase) GetActiveMilestone(ctx context.Context) (resp pkg.Res
 
 		err = u.mlRepo.Update(ctx, milestoneData)
 		if err != nil {
-			slog.Error("mlRepo.Update", "error", err)
+			slog.ErrorContext(ctx, "mlRepo.Update", "error", err)
 			return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 		}
 	}
@@ -167,7 +167,7 @@ func (u *dashboardUsecase) GetNetworthSummary(ctx context.Context) (resp pkg.Res
 
 	networthData, err := u.nwRepo.GetCurrent(ctx, userId, cycleStartDate)
 	if err != nil {
-		slog.Error("nwRepo.GetCurrent", "error", err)
+		slog.ErrorContext(ctx, "nwRepo.GetCurrent", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -200,7 +200,7 @@ func (u *dashboardUsecase) GetNetworthHistory(ctx context.Context, req *domain.D
 		UserID:    userId,
 	})
 	if err != nil {
-		slog.Error("nwRepo.GetNetworthHistory", "error", err)
+		slog.ErrorContext(ctx, "nwRepo.GetNetworthHistory", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 

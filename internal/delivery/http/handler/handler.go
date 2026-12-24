@@ -12,7 +12,6 @@ import (
 	"github.com/fazriegi/netbase-be/internal/infrastructure/yahoo"
 	"github.com/fazriegi/netbase-be/internal/repository"
 	"github.com/fazriegi/netbase-be/internal/usecase"
-	"github.com/fazriegi/netbase-be/pkg"
 	"github.com/jmoiron/sqlx"
 
 	"github.com/rs/cors"
@@ -70,13 +69,11 @@ func New(db *sqlx.DB) http.Handler {
 		w.Header().Set("Content-Type", "application/json")
 		w.Header().Set("Cache-Control", "no-store")
 
-		requestID, _ := pkg.RequestIDFromContext(r.Context())
-
 		ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
 		defer cancel()
 
 		if err := db.PingContext(ctx); err != nil {
-			slog.Warn("Readiness check failed", "error", err, "request_id", requestID)
+			slog.WarnContext(r.Context(), "Readiness check failed", "error", err)
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte(`{"status":"not ready"}` + "\n"))
 			return

@@ -45,7 +45,7 @@ func (u *assetUsecase) ListAsset(ctx context.Context, req *domain.ListAssetReque
 
 	assets, total, err := u.repo.ListAsset(ctx, req)
 	if err != nil {
-		slog.Error("repo.ListAsset", "error", err)
+		slog.ErrorContext(ctx, "repo.ListAsset", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -97,7 +97,7 @@ func (u *assetUsecase) ListAssetCategory(ctx context.Context) (resp pkg.Response
 
 	categories, err := u.repo.ListCategory(ctx, userId)
 	if err != nil {
-		slog.Error("repo.ListCategory", "error", err)
+		slog.ErrorContext(ctx, "repo.ListCategory", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -113,7 +113,7 @@ func (u *assetUsecase) GetByID(ctx context.Context, id uuid.UUID) (resp pkg.Resp
 	asset, err := u.repo.GetByID(ctx, id, userId)
 	if err != nil {
 		if err.Error() != constant.ErrNotFound {
-			slog.Error("repo.GetByID", "error", err)
+			slog.ErrorContext(ctx, "repo.GetByID", "error", err)
 			return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 		}
 
@@ -159,7 +159,7 @@ func (u *assetUsecase) Delete(ctx context.Context, id uuid.UUID) (resp pkg.Respo
 
 	err := u.repo.Delete(ctx, id, userId)
 	if err != nil {
-		slog.Error("repo.Delete", "error", err)
+		slog.ErrorContext(ctx, "repo.Delete", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -192,7 +192,7 @@ func (u *assetUsecase) Create(ctx context.Context, req *domain.CreateAsset) (res
 	if req.Details != nil {
 		b, err := json.Marshal(req.Details)
 		if err != nil {
-			slog.Error("json.Marshal req.Details", "error", err)
+			slog.ErrorContext(ctx, "json.Marshal req.Details", "error", err)
 			return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 		}
 		detailsDB = b
@@ -209,7 +209,7 @@ func (u *assetUsecase) Create(ctx context.Context, req *domain.CreateAsset) (res
 
 	err = u.repo.Insert(ctx, assetDB)
 	if err != nil {
-		slog.Error("repo.Insert", "error", err)
+		slog.ErrorContext(ctx, "repo.Insert", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -242,7 +242,7 @@ func (u *assetUsecase) Update(ctx context.Context, req *domain.UpdateAsset) (res
 	if req.Details != nil {
 		b, err := json.Marshal(req.Details)
 		if err != nil {
-			slog.Error("json.Marshal req.Details", "error", err)
+			slog.ErrorContext(ctx, "json.Marshal req.Details", "error", err)
 			return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 		}
 		detailsDB = b
@@ -260,7 +260,7 @@ func (u *assetUsecase) Update(ctx context.Context, req *domain.UpdateAsset) (res
 
 	err = u.repo.Update(ctx, assetDB)
 	if err != nil {
-		slog.Error("repo.Update", "error", err)
+		slog.ErrorContext(ctx, "repo.Update", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -286,7 +286,7 @@ func (u *assetUsecase) UpdateStockPrices(ctx context.Context) error {
 
 			price, err := u.yahooProvider.FetchPrice(ctx, t)
 			if err != nil {
-				slog.Error("Failed to fetch stock price", "ticker", t, "error", err)
+				slog.ErrorContext(ctx, "Failed to fetch stock price", "ticker", t, "error", err)
 				errChan <- err
 				return
 			}
@@ -294,13 +294,13 @@ func (u *assetUsecase) UpdateStockPrices(ctx context.Context) error {
 			err = u.tx.WithTransaction(ctx, func(txCtx context.Context) error {
 				err = u.repo.LockActiveStocks(txCtx, t)
 				if err != nil {
-					slog.Error("Failed to lock stock price", "ticker", t, "error", err)
+					slog.ErrorContext(ctx, "Failed to lock stock price", "ticker", t, "error", err)
 					return err
 				}
 
 				err = u.repo.UpdateStockPrice(txCtx, t, price)
 				if err != nil {
-					slog.Error("Failed to update stock price", "ticker", t, "error", err)
+					slog.ErrorContext(ctx, "Failed to update stock price", "ticker", t, "error", err)
 					return err
 				}
 

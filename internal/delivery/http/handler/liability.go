@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"encoding/json"
 	"log/slog"
 	"net/http"
@@ -46,7 +47,7 @@ func (h *LiabilityHandler) Create(w http.ResponseWriter, r *http.Request) {
 	// validation
 	validationErr := validator.ValidateRequest(&req)
 
-	detailValidationErr := h.validateLiabilityDetails(req.CategoryType, req.Details)
+	detailValidationErr := h.validateLiabilityDetails(r.Context(), req.CategoryType, req.Details)
 	if len(detailValidationErr) > 0 {
 		validationErr = append(validationErr, detailValidationErr...)
 	}
@@ -68,7 +69,7 @@ func (h *LiabilityHandler) List(w http.ResponseWriter, r *http.Request) {
 	var req domain.ListLiabilityRequest
 
 	if err := pkg.ParseQueryParam(r, &req); err != nil {
-		slog.Error("parsing query params", "error", err)
+		slog.ErrorContext(r.Context(), "parsing query params", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrParseQueryParam, nil, nil).HTTP(w)
 		return
 	}
@@ -83,7 +84,7 @@ func (h *LiabilityHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		slog.Error("uuid.Parse - invalid UUID format", "error", err)
+		slog.ErrorContext(r.Context(), "uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -96,7 +97,7 @@ func (h *LiabilityHandler) Update(w http.ResponseWriter, r *http.Request) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		slog.Error("uuid.Parse - invalid UUID format", "error", err)
+		slog.ErrorContext(r.Context(), "uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -110,7 +111,7 @@ func (h *LiabilityHandler) Update(w http.ResponseWriter, r *http.Request) {
 	// validation
 	validationErr := validator.ValidateRequest(&req)
 
-	detailValidationErr := h.validateLiabilityDetails(req.CategoryType, req.Details)
+	detailValidationErr := h.validateLiabilityDetails(r.Context(), req.CategoryType, req.Details)
 	if len(detailValidationErr) > 0 {
 		validationErr = append(validationErr, detailValidationErr...)
 	}
@@ -134,7 +135,7 @@ func (h *LiabilityHandler) Delete(w http.ResponseWriter, r *http.Request) {
 
 	parsedID, err := uuid.Parse(id)
 	if err != nil {
-		slog.Error("uuid.Parse - invalid UUID format", "error", err)
+		slog.ErrorContext(r.Context(), "uuid.Parse - invalid UUID format", "error", err)
 		pkg.NewResponse(http.StatusBadRequest, constant.ErrInvalidParam, nil, nil).HTTP(w)
 		return
 	}
@@ -142,12 +143,12 @@ func (h *LiabilityHandler) Delete(w http.ResponseWriter, r *http.Request) {
 	h.usecase.Delete(r.Context(), parsedID).HTTP(w)
 }
 
-func (h *LiabilityHandler) validateLiabilityDetails(categoryType string, details any) []validator.ValidationErrResponse {
+func (h *LiabilityHandler) validateLiabilityDetails(ctx context.Context, categoryType string, details any) []validator.ValidationErrResponse {
 	var detailErrors []validator.ValidationErrResponse
 
 	detailsBytes, err := json.Marshal(details)
 	if err != nil {
-		slog.Error("json.Marshal - invalid details", "error", err)
+		slog.ErrorContext(ctx, "json.Marshal - invalid details", "error", err)
 		return []validator.ValidationErrResponse{{
 			Field:   "details",
 			Message: "details has an invalid format",
@@ -158,7 +159,7 @@ func (h *LiabilityHandler) validateLiabilityDetails(categoryType string, details
 	case "short_term":
 		var detail domain.ShortTermLiability
 		if err := json.Unmarshal(detailsBytes, &detail); err != nil {
-			slog.Error("json.Unmarshal - invalid details", "error", err)
+			slog.ErrorContext(ctx, "json.Unmarshal - invalid details", "error", err)
 			return []validator.ValidationErrResponse{{
 				Field:   "details",
 				Message: "details has an invalid format",
@@ -168,7 +169,7 @@ func (h *LiabilityHandler) validateLiabilityDetails(categoryType string, details
 	case "long_term":
 		var detail domain.LongTermLiability
 		if err := json.Unmarshal(detailsBytes, &detail); err != nil {
-			slog.Error("json.Unmarshal - invalid details", "error", err)
+			slog.ErrorContext(ctx, "json.Unmarshal - invalid details", "error", err)
 			return []validator.ValidationErrResponse{{
 				Field:   "details",
 				Message: "details has an invalid format",
