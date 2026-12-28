@@ -73,6 +73,9 @@ func (r *userRepo) CheckRefreshToken(ctx context.Context, userId uuid.UUID, refr
 			AND is_revoked = false
 			AND expires_at > now()
 	`
+	if isTransaction(ctx) {
+		query += ` FOR UPDATE`
+	}
 
 	err = db.QueryRowContext(ctx, query, userId, refreshToken).Scan(&exp)
 

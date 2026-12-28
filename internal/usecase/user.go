@@ -138,44 +138,35 @@ func (uc *userUsecase) RefreshToken(ctx context.Context, refreshToken, remoteAdd
 		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrInvalidToken, nil, nil)
 	}
 
-	tokenExp, err := uc.repo.CheckRefreshToken(ctx, parsedUserID, refreshToken)
+	var newRefreshToken string
+	err = uc.tx.WithTransaction(ctx, func(txCtx context.Context) error {
+		if _, err := uc.repo.CheckRefreshToken(txCtx, parsedUserID, refreshToken); err != nil {
+			return err
+		}
+
+		if err := uc.repo.RevokeRefreshToken(txCtx, parsedUserID, refreshToken); err != nil {
+			return err
+		}
+
+		var err error
+		newRefreshToken, err = token.GenerateRefreshToken(parsedUserID.String())
+		if err != nil {
+			return err
+		}
+
+		return uc.repo.InsertRefreshToken(txCtx, domain.RefreshToken{
+			UserID:     parsedUserID,
+			Token:      newRefreshToken,
+			ExpiresAt:  time.Now().Add(7 * 24 * time.Hour),
+			DeviceInfo: "",
+			IPAddress:  remoteAddr,
+		})
+	})
 	if err != nil {
 		if err.Error() != constant.ErrNotFound {
-			slog.ErrorContext(ctx, "repo.CheckRefreshToken", "error", err)
-		}
-
-		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrInvalidToken, nil, nil)
-	}
-
-	threeHour := time.Now().Add(3 * time.Hour)
-	if threeHour.After(tokenExp) {
-		err = uc.tx.WithTransaction(ctx, func(txCtx context.Context) error {
-			if err := uc.repo.RevokeRefreshToken(txCtx, parsedUserID, refreshToken); err != nil {
-				return err
-			}
-
-			var err error
-			refreshToken, err = token.GenerateRefreshToken(parsedUserID.String())
-			if err != nil {
-				return err
-			}
-
-			if err := uc.repo.InsertRefreshToken(txCtx, domain.RefreshToken{
-				UserID:     parsedUserID,
-				Token:      refreshToken,
-				ExpiresAt:  time.Now().Add(7 * 24 * time.Hour),
-				DeviceInfo: "",
-				IPAddress:  remoteAddr,
-			}); err != nil {
-				return err
-			}
-
-			return nil
-		})
-		if err != nil {
 			slog.ErrorContext(ctx, "RefreshToken transaction failed", "error", err)
-			return pkg.NewResponse(http.StatusUnauthorized, constant.ErrInvalidToken, nil, nil)
 		}
+		return pkg.NewResponse(http.StatusUnauthorized, constant.ErrInvalidToken, nil, nil)
 	}
 
 	newAccessToken, err := token.GenerateAccessToken(claims.UserID)
@@ -186,7 +177,7 @@ func (uc *userUsecase) RefreshToken(ctx context.Context, refreshToken, remoteAdd
 
 	return pkg.NewResponse(http.StatusOK, "Success", map[string]any{
 		"access_token":  newAccessToken,
-		"refresh_token": refreshToken,
+		"refresh_token": newRefreshToken,
 	}, nil)
 }
 
