@@ -175,6 +175,11 @@ func (u *assetUsecase) Create(ctx context.Context, req *domain.CreateAsset) (res
 
 	category, err := u.repo.GetCategoryByID(ctx, req.CategoryID, req.UserId)
 	if err != nil {
+		if err.Error() == constant.ErrNotFound {
+			return pkg.NewResponse(http.StatusNotFound, constant.ErrNotFound, nil, nil)
+		}
+
+		slog.ErrorContext(ctx, "repo.GetCategoryByID", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -190,11 +195,7 @@ func (u *assetUsecase) Create(ctx context.Context, req *domain.CreateAsset) (res
 
 	var detailsDB any
 	if req.Details != nil {
-		b, err := json.Marshal(req.Details)
-		if err != nil {
-			slog.ErrorContext(ctx, "json.Marshal req.Details", "error", err)
-			return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
-		}
+		b, _ := json.Marshal(req.Details)
 		detailsDB = b
 	}
 
@@ -225,6 +226,11 @@ func (u *assetUsecase) Update(ctx context.Context, req *domain.UpdateAsset) (res
 
 	category, err := u.repo.GetCategoryByID(ctx, req.CategoryID, req.UserId)
 	if err != nil {
+		if err.Error() == constant.ErrNotFound {
+			return pkg.NewResponse(http.StatusNotFound, constant.ErrNotFound, nil, nil)
+		}
+
+		slog.ErrorContext(ctx, "repo.GetCategoryByID", "error", err)
 		return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
 	}
 
@@ -240,11 +246,7 @@ func (u *assetUsecase) Update(ctx context.Context, req *domain.UpdateAsset) (res
 
 	var detailsDB any
 	if req.Details != nil {
-		b, err := json.Marshal(req.Details)
-		if err != nil {
-			slog.ErrorContext(ctx, "json.Marshal req.Details", "error", err)
-			return pkg.NewResponse(http.StatusInternalServerError, constant.ErrServer, nil, nil)
-		}
+		b, _ := json.Marshal(req.Details)
 		detailsDB = b
 	}
 
