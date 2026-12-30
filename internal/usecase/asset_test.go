@@ -4,9 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/fazriegi/netbase-be/internal/domain"
 	"github.com/fazriegi/netbase-be/pkg"
@@ -19,21 +23,27 @@ import (
 type mockAssetRepo struct {
 	domain.AssetRepository
 
-	getByIDFn         func(ctx context.Context, id, userId uuid.UUID) (*domain.Asset, error)
-	listAssetFn       func(ctx context.Context, req *domain.ListAssetRequest) (*[]domain.Asset, int, error)
-	getCategoryByIDFn func(ctx context.Context, id, userId uuid.UUID) (*domain.Category, error)
-	insertFn          func(ctx context.Context, data *domain.AssetDB) error
-	updateFn          func(ctx context.Context, data *domain.AssetDB) error
-	deleteFn          func(ctx context.Context, id, userId uuid.UUID) error
-	listCategoryFn    func(ctx context.Context, userId uuid.UUID) (*[]domain.Category, error)
+	getByIDFn          func(ctx context.Context, id, userId uuid.UUID) (*domain.Asset, error)
+	listAssetFn        func(ctx context.Context, req *domain.ListAssetRequest) (*[]domain.Asset, int, error)
+	getCategoryByIDFn  func(ctx context.Context, id, userId uuid.UUID) (*domain.Category, error)
+	insertFn           func(ctx context.Context, data *domain.AssetDB) error
+	updateFn           func(ctx context.Context, data *domain.AssetDB) error
+	deleteFn           func(ctx context.Context, id, userId uuid.UUID) error
+	listCategoryFn     func(ctx context.Context, userId uuid.UUID) (*[]domain.Category, error)
+	getTickersFn       func(ctx context.Context) (*[]string, error)
+	lockActiveStocksFn func(ctx context.Context, ticker string) error
+	updateStockPriceFn func(ctx context.Context, ticker string, price decimal.Decimal) error
 
-	getByIDCalled         int
-	listAssetCalled       int
-	getCategoryByIDCalled int
-	insertCalled          int
-	updateCalled          int
-	deleteCalled          int
-	listCategoryCalled    int
+	getByIDCalled          int
+	listAssetCalled        int
+	getCategoryByIDCalled  int
+	insertCalled           int
+	updateCalled           int
+	deleteCalled           int
+	listCategoryCalled     int
+	getTickersCalled       atomic.Int32
+	lockActiveStocksCalled atomic.Int32
+	updateStockPriceCalled atomic.Int32
 
 	gotID                 uuid.UUID
 	gotUserID             uuid.UUID
@@ -45,6 +55,12 @@ type mockAssetRepo struct {
 	gotDeleteID           uuid.UUID
 	gotDeleteUserID       uuid.UUID
 	gotListCategoryUserID uuid.UUID
+
+	mu              sync.Mutex
+	updatedPrices   map[string]decimal.Decimal
+	callOrders      map[string][]string
+	lockUsedTxCtx   map[string]bool
+	updateUsedTxCtx map[string]bool
 }
 
 func (m *mockAssetRepo) GetByID(ctx context.Context, id, userId uuid.UUID) (*domain.Asset, error) {
@@ -125,6 +141,71 @@ func (m *mockAssetRepo) ListCategory(ctx context.Context, userId uuid.UUID) (*[]
 	}
 
 	return nil, nil
+}
+
+func (m *mockAssetRepo) GetTickers(ctx context.Context) (*[]string, error) {
+	m.getTickersCalled.Add(1)
+
+	if m.getTickersFn != nil {
+		return m.getTickersFn(ctx)
+	}
+
+	return nil, nil
+}
+
+func (m *mockAssetRepo) LockActiveStocks(ctx context.Context, ticker string) error {
+	m.lockActiveStocksCalled.Add(1)
+
+	isTx, _ := ctx.Value(txCtxKey{}).(bool)
+	m.mu.Lock()
+	if m.callOrders == nil {
+		m.callOrders = make(map[string][]string)
+	}
+
+	if m.lockUsedTxCtx == nil {
+		m.lockUsedTxCtx = make(map[string]bool)
+	}
+
+	m.callOrders[ticker] = append(m.callOrders[ticker], "lock")
+	m.lockUsedTxCtx[ticker] = isTx
+	m.mu.Unlock()
+
+	if m.lockActiveStocksFn != nil {
+		return m.lockActiveStocksFn(ctx, ticker)
+	}
+
+	return nil
+}
+
+func (m *mockAssetRepo) UpdateStockPrice(ctx context.Context, ticker string, price decimal.Decimal) error {
+	m.updateStockPriceCalled.Add(1)
+
+	isTx, _ := ctx.Value(txCtxKey{}).(bool)
+	m.mu.Lock()
+	if m.callOrders == nil {
+		m.callOrders = make(map[string][]string)
+	}
+	if m.updateUsedTxCtx == nil {
+		m.updateUsedTxCtx = make(map[string]bool)
+	}
+	m.callOrders[ticker] = append(m.callOrders[ticker], "update")
+	m.updateUsedTxCtx[ticker] = isTx
+	m.mu.Unlock()
+
+	if m.updateStockPriceFn != nil {
+		if err := m.updateStockPriceFn(ctx, ticker, price); err != nil {
+			return err
+		}
+	}
+
+	m.mu.Lock()
+	if m.updatedPrices == nil {
+		m.updatedPrices = make(map[string]decimal.Decimal)
+	}
+	m.updatedPrices[ticker] = price
+	m.mu.Unlock()
+
+	return nil
 }
 
 func TestAssetUsecase_GetByID(t *testing.T) {
@@ -897,7 +978,7 @@ func TestAssetUsecase_Create(t *testing.T) {
 				IsActive:     new(true),
 				Details: map[string]any{
 					"platform_name": "Stockbit",
-					"ticker_symbol": "BBCA.JK",
+					"ticker_symbol": "BBCA",
 					"average_price": "9500",
 					"quantity":      "100",
 				},
@@ -950,7 +1031,7 @@ func TestAssetUsecase_Create(t *testing.T) {
 				if err := json.Unmarshal(detailsBytes, &parsed); err != nil {
 					t.Fatalf("expected valid JSON in AssetDB.Details, got error: %v", err)
 				}
-				if parsed["platform_name"] != "Stockbit" || parsed["ticker_symbol"] != "BBCA.JK" {
+				if parsed["platform_name"] != "Stockbit" || parsed["ticker_symbol"] != "BBCA" {
 					t.Fatalf("unexpected parsed Details JSON: %+v", parsed)
 				}
 			},
@@ -1278,7 +1359,7 @@ func TestAssetUsecase_Update(t *testing.T) {
 				IsActive:     new(false),
 				Details: map[string]any{
 					"platform_name": "Stockbit",
-					"ticker_symbol": "BBCA.JK",
+					"ticker_symbol": "BBCA",
 					"average_price": "9800",
 					"quantity":      "200",
 				},
@@ -1334,7 +1415,7 @@ func TestAssetUsecase_Update(t *testing.T) {
 				if err := json.Unmarshal(detailsBytes, &parsed); err != nil {
 					t.Fatalf("expected valid JSON in AssetDB.Details, got error: %v", err)
 				}
-				if parsed["platform_name"] != "Stockbit" || parsed["ticker_symbol"] != "BBCA.JK" {
+				if parsed["platform_name"] != "Stockbit" || parsed["ticker_symbol"] != "BBCA" {
 					t.Fatalf("unexpected parsed Details JSON: %+v", parsed)
 				}
 			},
@@ -1600,6 +1681,441 @@ func TestAssetUsecase_ListAssetCategory(t *testing.T) {
 			}
 			if tc.checkResp != nil {
 				tc.checkResp(t, resp, repo)
+			}
+		})
+	}
+}
+
+type mockYahooProvider struct {
+	fetchPriceFn func(ctx context.Context, ticker string) (decimal.Decimal, error)
+
+	mu            sync.Mutex
+	calledTickers map[string]int
+
+	called      atomic.Int32
+	activeCalls atomic.Int32
+	maxActive   atomic.Int32
+}
+
+func (m *mockYahooProvider) FetchPrice(ctx context.Context, ticker string) (decimal.Decimal, error) {
+	m.called.Add(1)
+	cur := m.activeCalls.Add(1)
+	for {
+		maxVal := m.maxActive.Load()
+		if cur <= maxVal || m.maxActive.CompareAndSwap(maxVal, cur) {
+			break
+		}
+	}
+	defer m.activeCalls.Add(-1)
+
+	m.mu.Lock()
+	if m.calledTickers == nil {
+		m.calledTickers = make(map[string]int)
+	}
+
+	m.calledTickers[ticker]++
+	m.mu.Unlock()
+
+	if m.fetchPriceFn != nil {
+		return m.fetchPriceFn(ctx, ticker)
+	}
+
+	return decimal.Zero, nil
+}
+
+type txCtxKey struct{}
+
+type mockTxManager struct {
+	withTransactionFn func(ctx context.Context, fn func(ctx context.Context) error) error
+	called            atomic.Int32
+}
+
+func (m *mockTxManager) WithTransaction(ctx context.Context, fn func(ctx context.Context) error) error {
+	m.called.Add(1)
+
+	if m.withTransactionFn != nil {
+		return m.withTransactionFn(ctx, fn)
+	}
+
+	txCtx := context.WithValue(ctx, txCtxKey{}, true)
+	return fn(txCtx)
+}
+
+func TestAssetUsecase_UpdateStockPrices(t *testing.T) {
+	errGetTickers := errors.New(`pq: relation "assets" does not exist`)
+	errFetch := errors.New("yahoo api timeout")
+	errBeginTx := errors.New("failed to begin tx")
+	errLock := errors.New("deadlock detected")
+	errUpdate := errors.New("failed to update stock price")
+
+	twelveTickers := make([]string, 12)
+	twelvePrices := make(map[string]decimal.Decimal, 12)
+	for i := range twelveTickers {
+		tk := fmt.Sprintf("STK%02d", i+1)
+		twelveTickers[i] = tk
+		twelvePrices[tk] = decimal.NewFromInt(int64((i + 1) * 1000))
+	}
+
+	tests := []struct {
+		name                   string
+		ctx                    context.Context
+		setupAssetMock         func(m *mockAssetRepo)
+		setupMockYahooProvider func(m *mockYahooProvider)
+		setupMockTxManager     func(m *mockTxManager)
+		wantErr                error
+		check                  func(t *testing.T, err error, repo *mockAssetRepo, yahoo *mockYahooProvider, tx *mockTxManager)
+	}{
+		{
+			name: "GetTickers error mengembalikan error dan tidak memanggil dependensi lain",
+			ctx:  context.Background(),
+			setupAssetMock: func(m *mockAssetRepo) {
+				m.getTickersFn = func(ctx context.Context) (*[]string, error) {
+					return nil, errGetTickers
+				}
+			},
+			wantErr: errGetTickers,
+			check: func(t *testing.T, err error, repo *mockAssetRepo, yahoo *mockYahooProvider, tx *mockTxManager) {
+				t.Helper()
+				if yahoo.called.Load() != 0 {
+					t.Fatalf("expected FetchPrice not called, got %d", yahoo.called.Load())
+				}
+				if tx.called.Load() != 0 {
+					t.Fatalf("expected WithTransaction not called, got %d", tx.called.Load())
+				}
+				if repo.lockActiveStocksCalled.Load() != 0 || repo.updateStockPriceCalled.Load() != 0 {
+					t.Fatalf("expected LockActiveStocks and UpdateStockPrice not called, got lock=%d update=%d",
+						repo.lockActiveStocksCalled.Load(), repo.updateStockPriceCalled.Load())
+				}
+			},
+		},
+		{
+			name: "GetTickers return (nil, nil) mengembalikan nil tanpa panic",
+			ctx:  context.Background(),
+			setupAssetMock: func(m *mockAssetRepo) {
+				m.getTickersFn = func(ctx context.Context) (*[]string, error) {
+					return nil, nil
+				}
+			},
+			wantErr: nil,
+			check: func(t *testing.T, err error, repo *mockAssetRepo, yahoo *mockYahooProvider, tx *mockTxManager) {
+				t.Helper()
+				if yahoo.called.Load() != 0 || tx.called.Load() != 0 ||
+					repo.lockActiveStocksCalled.Load() != 0 || repo.updateStockPriceCalled.Load() != 0 {
+					t.Fatalf("expected no other dependencies called, got yahoo=%d tx=%d lock=%d update=%d",
+						yahoo.called.Load(), tx.called.Load(), repo.lockActiveStocksCalled.Load(), repo.updateStockPriceCalled.Load())
+				}
+			},
+		},
+		{
+			name: "GetTickers return slice kosong mengembalikan nil",
+			ctx:  context.Background(),
+			setupAssetMock: func(m *mockAssetRepo) {
+				m.getTickersFn = func(ctx context.Context) (*[]string, error) {
+					return &[]string{}, nil
+				}
+			},
+			wantErr: nil,
+			check: func(t *testing.T, err error, repo *mockAssetRepo, yahoo *mockYahooProvider, tx *mockTxManager) {
+				t.Helper()
+				if yahoo.called.Load() != 0 || tx.called.Load() != 0 ||
+					repo.lockActiveStocksCalled.Load() != 0 || repo.updateStockPriceCalled.Load() != 0 {
+					t.Fatalf("expected no other dependencies called, got yahoo=%d tx=%d lock=%d update=%d",
+						yahoo.called.Load(), tx.called.Load(), repo.lockActiveStocksCalled.Load(), repo.updateStockPriceCalled.Load())
+				}
+			},
+		},
+		{
+			name: "FetchPrice error mengembalikan error dan tidak memanggil WithTransaction/Lock/Update",
+			ctx:  context.Background(),
+			setupAssetMock: func(m *mockAssetRepo) {
+				m.getTickersFn = func(ctx context.Context) (*[]string, error) {
+					return &[]string{"BBCA"}, nil
+				}
+			},
+			setupMockYahooProvider: func(m *mockYahooProvider) {
+				m.fetchPriceFn = func(ctx context.Context, ticker string) (decimal.Decimal, error) {
+					return decimal.Zero, errFetch
+				}
+			},
+			wantErr: errFetch,
+			check: func(t *testing.T, err error, repo *mockAssetRepo, yahoo *mockYahooProvider, tx *mockTxManager) {
+				t.Helper()
+				if yahoo.called.Load() != 1 {
+					t.Fatalf("expected FetchPrice called 1 time, got %d", yahoo.called.Load())
+				}
+				if tx.called.Load() != 0 {
+					t.Fatalf("expected WithTransaction not called, got %d", tx.called.Load())
+				}
+				if repo.lockActiveStocksCalled.Load() != 0 || repo.updateStockPriceCalled.Load() != 0 {
+					t.Fatalf("expected LockActiveStocks and UpdateStockPrice not called, got lock=%d update=%d",
+						repo.lockActiveStocksCalled.Load(), repo.updateStockPriceCalled.Load())
+				}
+			},
+		},
+		{
+			name: "WithTransaction error (gagal BEGIN) tidak memanggil LockActiveStocks & UpdateStockPrice",
+			ctx:  context.Background(),
+			setupAssetMock: func(m *mockAssetRepo) {
+				m.getTickersFn = func(ctx context.Context) (*[]string, error) {
+					return &[]string{"BBCA"}, nil
+				}
+			},
+			setupMockYahooProvider: func(m *mockYahooProvider) {
+				m.fetchPriceFn = func(ctx context.Context, ticker string) (decimal.Decimal, error) {
+					return decimal.NewFromInt(9500), nil
+				}
+			},
+			setupMockTxManager: func(m *mockTxManager) {
+				m.withTransactionFn = func(ctx context.Context, fn func(ctx context.Context) error) error {
+					return errBeginTx
+				}
+			},
+			wantErr: errBeginTx,
+			check: func(t *testing.T, err error, repo *mockAssetRepo, yahoo *mockYahooProvider, tx *mockTxManager) {
+				t.Helper()
+				if tx.called.Load() != 1 {
+					t.Fatalf("expected WithTransaction called 1 time, got %d", tx.called.Load())
+				}
+				if repo.lockActiveStocksCalled.Load() != 0 || repo.updateStockPriceCalled.Load() != 0 {
+					t.Fatalf("expected LockActiveStocks and UpdateStockPrice not called, got lock=%d update=%d",
+						repo.lockActiveStocksCalled.Load(), repo.updateStockPriceCalled.Load())
+				}
+			},
+		},
+		{
+			name: "LockActiveStocks error tidak memanggil UpdateStockPrice",
+			ctx:  context.Background(),
+			setupAssetMock: func(m *mockAssetRepo) {
+				m.getTickersFn = func(ctx context.Context) (*[]string, error) {
+					return &[]string{"BBCA"}, nil
+				}
+				m.lockActiveStocksFn = func(ctx context.Context, ticker string) error {
+					return errLock
+				}
+			},
+			setupMockYahooProvider: func(m *mockYahooProvider) {
+				m.fetchPriceFn = func(ctx context.Context, ticker string) (decimal.Decimal, error) {
+					return decimal.NewFromInt(9500), nil
+				}
+			},
+			wantErr: errLock,
+			check: func(t *testing.T, err error, repo *mockAssetRepo, yahoo *mockYahooProvider, tx *mockTxManager) {
+				t.Helper()
+				if repo.lockActiveStocksCalled.Load() != 1 {
+					t.Fatalf("expected LockActiveStocks called 1 time, got %d", repo.lockActiveStocksCalled.Load())
+				}
+				if !repo.lockUsedTxCtx["BBCA"] {
+					t.Fatal("expected LockActiveStocks to be called with txCtx")
+				}
+				if repo.updateStockPriceCalled.Load() != 0 {
+					t.Fatalf("expected UpdateStockPrice not called, got %d", repo.updateStockPriceCalled.Load())
+				}
+			},
+		},
+		{
+			name: "UpdateStockPrice error mengembalikan error setelah LockActiveStocks dengan txCtx",
+			ctx:  context.Background(),
+			setupAssetMock: func(m *mockAssetRepo) {
+				m.getTickersFn = func(ctx context.Context) (*[]string, error) {
+					return &[]string{"BBCA"}, nil
+				}
+				m.updateStockPriceFn = func(ctx context.Context, ticker string, price decimal.Decimal) error {
+					return errUpdate
+				}
+			},
+			setupMockYahooProvider: func(m *mockYahooProvider) {
+				m.fetchPriceFn = func(ctx context.Context, ticker string) (decimal.Decimal, error) {
+					return decimal.NewFromInt(9500), nil
+				}
+			},
+			wantErr: errUpdate,
+			check: func(t *testing.T, err error, repo *mockAssetRepo, yahoo *mockYahooProvider, tx *mockTxManager) {
+				t.Helper()
+				if repo.lockActiveStocksCalled.Load() != 1 || repo.updateStockPriceCalled.Load() != 1 {
+					t.Fatalf("expected lock=1 update=1, got lock=%d update=%d",
+						repo.lockActiveStocksCalled.Load(), repo.updateStockPriceCalled.Load())
+				}
+				if !repo.lockUsedTxCtx["BBCA"] || !repo.updateUsedTxCtx["BBCA"] {
+					t.Fatal("expected LockActiveStocks and UpdateStockPrice to use txCtx")
+				}
+				order := repo.callOrders["BBCA"]
+				if len(order) != 2 || order[0] != "lock" || order[1] != "update" {
+					t.Fatalf("expected call order [lock update], got %v", order)
+				}
+			},
+		},
+		{
+			name: "partial failure (3 ticker, 1 gagal di FetchPrice) 2 ticker lain tetap ter-update",
+			ctx:  context.Background(),
+			setupAssetMock: func(m *mockAssetRepo) {
+				m.getTickersFn = func(ctx context.Context) (*[]string, error) {
+					return &[]string{"BBCA", "BBRI", "TLKM"}, nil
+				}
+			},
+			setupMockYahooProvider: func(m *mockYahooProvider) {
+				m.fetchPriceFn = func(ctx context.Context, ticker string) (decimal.Decimal, error) {
+					switch ticker {
+					case "BBCA":
+						return decimal.NewFromInt(9500), nil
+					case "BBRI":
+						return decimal.Zero, errFetch
+					case "TLKM":
+						return decimal.NewFromInt(3200), nil
+					default:
+						return decimal.Zero, nil
+					}
+				}
+			},
+			wantErr: errFetch,
+			check: func(t *testing.T, err error, repo *mockAssetRepo, yahoo *mockYahooProvider, tx *mockTxManager) {
+				t.Helper()
+				if len(repo.updatedPrices) != 2 {
+					t.Fatalf("expected 2 updated prices, got %d (%+v)", len(repo.updatedPrices), repo.updatedPrices)
+				}
+				if !repo.updatedPrices["BBCA"].Equal(decimal.NewFromInt(9500)) {
+					t.Fatalf("expected BBCA price 9500, got %s", repo.updatedPrices["BBCA"])
+				}
+				if !repo.updatedPrices["TLKM"].Equal(decimal.NewFromInt(3200)) {
+					t.Fatalf("expected TLKM price 3200, got %s", repo.updatedPrices["TLKM"])
+				}
+				if _, exists := repo.updatedPrices["BBRI"]; exists {
+					t.Fatal("expected failed ticker BBRI not to be updated")
+				}
+			},
+		},
+		{
+			name: "partial failure (3 ticker, 1 gagal di LockActiveStocks) 2 ticker lain tetap ter-update",
+			ctx:  context.Background(),
+			setupAssetMock: func(m *mockAssetRepo) {
+				m.getTickersFn = func(ctx context.Context) (*[]string, error) {
+					return &[]string{"BBCA", "BBRI", "TLKM"}, nil
+				}
+				m.lockActiveStocksFn = func(ctx context.Context, ticker string) error {
+					if ticker == "BBRI" {
+						return errLock
+					}
+					return nil
+				}
+			},
+			setupMockYahooProvider: func(m *mockYahooProvider) {
+				m.fetchPriceFn = func(ctx context.Context, ticker string) (decimal.Decimal, error) {
+					switch ticker {
+					case "BBCA":
+						return decimal.NewFromInt(9500), nil
+					case "BBRI":
+						return decimal.NewFromInt(4800), nil
+					case "TLKM":
+						return decimal.NewFromInt(3200), nil
+					default:
+						return decimal.Zero, nil
+					}
+				}
+			},
+			wantErr: errLock,
+			check: func(t *testing.T, err error, repo *mockAssetRepo, yahoo *mockYahooProvider, tx *mockTxManager) {
+				t.Helper()
+				if len(repo.updatedPrices) != 2 {
+					t.Fatalf("expected 2 updated prices, got %d (%+v)", len(repo.updatedPrices), repo.updatedPrices)
+				}
+				if !repo.updatedPrices["BBCA"].Equal(decimal.NewFromInt(9500)) {
+					t.Fatalf("expected BBCA price 9500, got %s", repo.updatedPrices["BBCA"])
+				}
+				if !repo.updatedPrices["TLKM"].Equal(decimal.NewFromInt(3200)) {
+					t.Fatalf("expected TLKM price 3200, got %s", repo.updatedPrices["TLKM"])
+				}
+				if _, exists := repo.updatedPrices["BBRI"]; exists {
+					t.Fatal("expected failed ticker BBRI not to be updated")
+				}
+			},
+		},
+		{
+			name: "happy path + uji semaphore (12 ticker delay 15ms di FetchPrice)",
+			ctx:  context.Background(),
+			setupAssetMock: func(m *mockAssetRepo) {
+				m.getTickersFn = func(ctx context.Context) (*[]string, error) {
+					return &twelveTickers, nil
+				}
+			},
+			setupMockYahooProvider: func(m *mockYahooProvider) {
+				m.fetchPriceFn = func(ctx context.Context, ticker string) (decimal.Decimal, error) {
+					time.Sleep(15 * time.Millisecond)
+					return twelvePrices[ticker], nil
+				}
+			},
+			wantErr: nil,
+			check: func(t *testing.T, err error, repo *mockAssetRepo, yahoo *mockYahooProvider, tx *mockTxManager) {
+				t.Helper()
+				if yahoo.called.Load() != 12 {
+					t.Fatalf("expected FetchPrice called 12 times, got %d", yahoo.called.Load())
+				}
+				if tx.called.Load() != 12 {
+					t.Fatalf("expected WithTransaction called 12 times, got %d", tx.called.Load())
+				}
+				if len(repo.updatedPrices) != 12 {
+					t.Fatalf("expected 12 updated prices, got %d", len(repo.updatedPrices))
+				}
+
+				for _, tk := range twelveTickers {
+					gotPrice, ok := repo.updatedPrices[tk]
+					if !ok {
+						t.Fatalf("expected ticker %s to be updated", tk)
+					}
+					if yahoo.calledTickers[tk] != 1 {
+						t.Fatalf("expected ticker %s to be called 1 time, got %d", tk, yahoo.calledTickers[tk])
+					}
+					if !gotPrice.Equal(twelvePrices[tk]) {
+						t.Fatalf("ticker %s: expected price %s, got %s", tk, twelvePrices[tk], gotPrice)
+					}
+					if !repo.lockUsedTxCtx[tk] || !repo.updateUsedTxCtx[tk] {
+						t.Fatalf("ticker %s: expected both lock and update to use txCtx", tk)
+					}
+					order := repo.callOrders[tk]
+					if len(order) != 2 || order[0] != "lock" || order[1] != "update" {
+						t.Fatalf("ticker %s: expected call order [lock update], got %v", tk, order)
+					}
+				}
+
+				maxActive := yahoo.maxActive.Load()
+				if maxActive <= 1 || maxActive > 5 {
+					t.Fatalf("expected 1 < maxActive <= 5, got %d", maxActive)
+				}
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := &mockAssetRepo{}
+			yahoo := &mockYahooProvider{}
+			tx := &mockTxManager{}
+
+			if tc.setupAssetMock != nil {
+				tc.setupAssetMock(repo)
+			}
+			if tc.setupMockYahooProvider != nil {
+				tc.setupMockYahooProvider(yahoo)
+			}
+			if tc.setupMockTxManager != nil {
+				tc.setupMockTxManager(tx)
+			}
+
+			uc := NewAssetUsecase(repo, yahoo, tx)
+			err := uc.UpdateStockPrices(tc.ctx)
+
+			if repo.getTickersCalled.Load() != 1 {
+				t.Fatalf("expected GetTickers called 1 time, got %d", repo.getTickersCalled.Load())
+			}
+
+			if tc.wantErr != nil {
+				if !errors.Is(err, tc.wantErr) {
+					t.Fatalf("expected error %v, got %v", tc.wantErr, err)
+				}
+			} else if err != nil {
+				t.Fatalf("expected nil error, got %v", err)
+			}
+
+			if tc.check != nil {
+				tc.check(t, err, repo, yahoo, tx)
 			}
 		})
 	}
