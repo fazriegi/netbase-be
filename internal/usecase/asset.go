@@ -275,6 +275,10 @@ func (u *assetUsecase) UpdateStockPrices(ctx context.Context) error {
 		return err
 	}
 
+	if tickers == nil || len(*tickers) == 0 {
+		return nil
+	}
+
 	var wg sync.WaitGroup
 	errChan := make(chan error, len(*tickers))
 	sem := make(chan struct{}, 5)
