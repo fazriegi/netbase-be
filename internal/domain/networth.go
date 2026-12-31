@@ -25,8 +25,25 @@ type ListNetworthHistoryRequest struct {
 	EndDate   string `query:"end_date" validate:"omitempty,date=YYYY-MM-DD"`                  // range end date YYYY-MM-DD
 }
 
+type ExportNetworthRequest struct {
+	AsOfDate        string `query:"as_of_date"`
+	IncludeInactive bool   `query:"include_inactive"`
+}
+
+type NetworthExportItem struct {
+	Type            string          `db:"type"`
+	Category        string          `db:"category"`
+	CategoryType    string          `db:"category_type"`
+	Name            string          `db:"name"`
+	Value           decimal.Decimal `db:"value"`
+	PrincipalAmount decimal.Decimal `db:"principal_amount"`
+	Details         any             `db:"details"`
+	IsActive        bool            `db:"is_active"`
+}
+
 type NetworthRepository interface {
 	Calculate(ctx context.Context) error
 	GetCurrent(ctx context.Context, userId uuid.UUID, cycleStartDate *time.Time) (*Networth, error)
 	GetNetworthHistory(ctx context.Context, req *ListNetworthHistoryRequest) (*[]Networth, error)
+	GetExportItems(ctx context.Context, userId uuid.UUID, includeInactive bool) ([]NetworthExportItem, error)
 }

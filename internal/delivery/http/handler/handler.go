@@ -104,7 +104,7 @@ func New(db *sqlx.DB) http.Handler {
 		AllowedMethods:   []string{"POST", "GET", "OPTIONS", "PUT", "DELETE", "PATCH"},
 		AllowedHeaders:   []string{"Content-Type", "Authorization", "X-Requested-With"},
 		AllowCredentials: allowCredentials,
-		ExposedHeaders:   []string{"Retry-After", "X-Request-ID"},
+		ExposedHeaders:   []string{"Retry-After", "X-Request-ID", "Content-Disposition"},
 	})
 
 	recovery := middleware.Recovery()
