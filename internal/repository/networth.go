@@ -159,3 +159,65 @@ func (r *networthRepository) GetNetworthHistory(ctx context.Context, req *domain
 	}
 	return &networths, nil
 }
+
+func (r *networthRepository) GetExportItems(ctx context.Context, userId uuid.UUID, includeInactive bool) ([]domain.NetworthExportItem, error) {
+	db := getQueryer(ctx, r.db)
+	items := make([]domain.NetworthExportItem, 0)
+
+	assetFilter := "AND a.is_active = TRUE"
+	liabilityFilter := "AND l.remaining_balance > 0"
+	if includeInactive {
+		assetFilter = ""
+		liabilityFilter = ""
+	}
+
+	query := fmt.Sprintf(`
+		SELECT
+			type,
+			category,
+			category_type,
+			name,
+			value,
+			principal_amount,
+			details,
+			is_active
+		FROM (
+			SELECT
+				'ASSET' AS type,
+				ac.name AS category,
+				ac.base_type::text AS category_type,
+				a.name AS name,
+				a.current_value AS value,
+				0::numeric(20,2) AS principal_amount,
+				a.details AS details,
+				a.is_active AS is_active,
+				0 AS type_order
+			FROM assets a
+			JOIN asset_categories ac ON ac.id = a.category_id AND ac.user_id = a.user_id
+			WHERE a.user_id = $1 %s
+
+			UNION ALL
+
+			SELECT
+				'LIABILITY' AS type,
+				lc.name AS category,
+				lc.base_type::text AS category_type,
+				l.name AS name,
+				l.remaining_balance AS value,
+				l.principal_amount AS principal_amount,
+				l.details AS details,
+				(l.remaining_balance > 0) AS is_active,
+				1 AS type_order
+			FROM liabilities l
+			JOIN liability_categories lc ON lc.id = l.category_id AND lc.user_id = l.user_id
+			WHERE l.user_id = $1 %s
+		) AS combined
+		ORDER BY type_order ASC, is_active DESC, category ASC, name ASC
+	`, assetFilter, liabilityFilter)
+
+	if err := db.SelectContext(ctx, &items, query, userId); err != nil {
+		return nil, err
+	}
+
+	return items, nil
+}
